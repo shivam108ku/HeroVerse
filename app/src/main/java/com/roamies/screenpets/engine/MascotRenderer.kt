@@ -590,7 +590,7 @@ class MascotRenderer {
             val useAltCrawl = ((t * 4.8f).toInt() % 2) == 1
             val crawlBmp = if (useAltCrawl) (SpriteLibrary.spideyCrawlBitmapB ?: SpriteLibrary.spideyCrawlBitmap)
                            else SpriteLibrary.spideyCrawlBitmap
-            val climbSeq = intArrayOf(1, 5)
+            val climbSeq = intArrayOf(1, 2)
             if (actor.state == PetState.CRAWL_ON_ICON) {
                 crawlBmp?.let { return it }
             }

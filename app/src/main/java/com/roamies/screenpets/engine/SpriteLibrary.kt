@@ -175,22 +175,15 @@ object SpriteLibrary {
     @Synchronized
     private fun ensureWallSet(assets: AssetManager) {
         if (wallFrames != null) return
-        val arr = arrayOfNulls<Bitmap>(12)
-        for (i in 0 until 12) {
-            arr[i] = decodeSafe(assets, String.format(Locale.US, "sprites/spiderman/wall_%02d.webp", i + 1))
-        }
-        wallFrames = arr
+        val c1 = decodeSafe(assets, "sprites/spiderman/basic_07.webp")
+        val c2 = decodeSafe(assets, "sprites/spiderman/basic_08.webp") ?: c1
+        val peek = decodeSafe(assets, "sprites/spiderman/wall_12.webp") ?: spideyPeekBitmap
+        wallFrames = arrayOf(c1, c2, c1, c2, c1, c2, c1, c2, c1, c2, c1, peek)
     }
 
     fun getWallFrame(frame1Based: Int): Bitmap? {
-        // Skip goofy waving/jumping poses wall_04/06/08/10 completely — keep clean back-view climbers & peek!
-        val safeFrame = when (frame1Based) {
-            4, 6 -> 1
-            8, 10 -> 5
-            else -> frame1Based
-        }
         val arr = wallFrames ?: return spideyCrawlBitmap
-        val idx = (safeFrame - 1).coerceIn(0, arr.lastIndex)
+        val idx = (frame1Based - 1).coerceIn(0, arr.lastIndex)
         return arr[idx] ?: spideyCrawlBitmap
     }
 

@@ -36,7 +36,7 @@ enum class PetSpecies(
         id = "spiderman",
         assetFolder = "spiderman",
         displayName = "Spider-Man",
-        tagLine = "107 Actions",
+        tagLine = "95 Actions",
         primaryColor = Color.parseColor("#EF4444"),
         secondaryColor = Color.parseColor("#E5E7EB"),
         accentColor = Color.parseColor("#F87171"),
@@ -66,7 +66,6 @@ enum class SpideyPack(val id: String, val label: String) {
     FIGHT("fight", "Fight"),
     HANG("hang", "Web Swing"),
     ICON("icon", "App Icons"),
-    WALL("wall", "Wall Crawl"),
     SHY("shy", "Shy Cute");
 
     companion object {
