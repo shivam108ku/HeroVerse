@@ -545,7 +545,7 @@ class MainActivity : AppCompatActivity() {
         }
         MotionFx.attachSpringPress(settingsBinding.btnHideStockBanners)
         settingsBinding.btnHideStockBanners.setOnClickListener {
-            openWhatsAppOrAllNotifSettings()
+            showManagePopupsDialog()
         }
         settingsBinding.btnTryNotifAnim.setOnClickListener {
             if (!PetOverlayService.isRunning) {
@@ -767,18 +767,68 @@ class MainActivity : AppCompatActivity() {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    private fun openWhatsAppOrAllNotifSettings() {
-        val whatsappPkg = "com.whatsapp"
-        val hasWhatsApp = try {
-            packageManager.getPackageInfo(whatsappPkg, 0)
-            true
-        } catch (_: Exception) {
-            false
+    private fun showManagePopupsDialog() {
+        val priorityPkgs = listOf(
+            "com.whatsapp",
+            "com.whatsapp.w4b",
+            "com.instagram.android",
+            "org.telegram.messenger",
+            "com.snapchat.android",
+            "com.google.android.apps.messaging",
+            "com.facebook.orca",
+            "com.google.android.gm",
+            "com.twitter.android",
+            "com.discord"
+        )
+        val installed = mutableListOf<Pair<String, String>>()
+        val seen = mutableSetOf<String>()
+        for (pkg in priorityPkgs) {
+            try {
+                val ai = packageManager.getApplicationInfo(pkg, 0)
+                val label = packageManager.getApplicationLabel(ai).toString()
+                installed.add(pkg to label)
+                seen.add(pkg)
+            } catch (_: Exception) {
+            }
         }
-        val intent = if (hasWhatsApp && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, whatsappPkg)
+        // Also append other installed user apps (sorted cleanly)
+        try {
+            val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val others = packageManager.queryIntentActivities(launchIntent, 0)
+                .mapNotNull { ri ->
+                    val pkg = ri.activityInfo?.packageName ?: return@mapNotNull null
+                    if (pkg == packageName || pkg in seen) return@mapNotNull null
+                    val lbl = ri.loadLabel(packageManager)?.toString()?.trim().orEmpty()
+                    if (lbl.isEmpty()) null else pkg to lbl
+                }
+                .distinctBy { it.first }
+                .sortedBy { it.second.lowercase() }
+                .take(25)
+            installed.addAll(others)
+        } catch (_: Exception) {
+        }
+
+        if (installed.isEmpty()) {
+            startActivity(Intent(Settings.ACTION_SETTINGS))
+            return
+        }
+
+        val labels = installed.map { it.second }.toTypedArray()
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.popup_picker_title)
+            .setItems(labels) { _, which ->
+                val (pkg, _) = installed[which]
+                openAppNotificationSettings(pkg)
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun openAppNotificationSettings(pkg: String) {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg)
         } else {
-            Intent(Settings.ACTION_SETTINGS)
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
         }
         try {
             startActivity(intent)

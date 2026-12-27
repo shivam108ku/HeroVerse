@@ -70,8 +70,10 @@
     <string name="toggle_deliver_notifs">Spidey delivers notifications</string>
     <string name="toggle_hide_notif_text">Hide notification text (privacy)</string>
     <string name="btn_try_notif_anim">Try notification animation</string>
-    <string name="btn_hide_stock_banners">Hide WhatsApp pop-up banner</string>
+    <string name="btn_hide_stock_banners">Manage app pop-up banners</string>
     <string name="toast_hide_stock_hint">Turn OFF Floating / Pop-on-screen banners only — keep main Notifications ON!</string>
+    <string name="popup_picker_title">Hide stock pop-up banners</string>
+    <string name="popup_picker_sub">Tap an app → turn OFF Floating / Pop on screen (keep main Notifications ON so messages stay safe!).</string>
     <string name="toggle_haptic">Vibration feedback</string>
     <string name="toggle_boot">Start after reboot</string>
 

@@ -9,11 +9,15 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
 
-    <!-- Required on Android 11+ so IconBoundsAccessibilityService can detect the user's real Home Launcher! -->
+    <!-- Required on Android 11+ for launcher icon bounds detection & per-app pop-up banner picker! -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
         </intent>
     </queries>
 

@@ -15,6 +15,7 @@ local.properties
 .vscode/
 .DS_Store
 Thumbs.db
+*.crdownload
 captures/
 .externalNativeBuild/
 .cxx/

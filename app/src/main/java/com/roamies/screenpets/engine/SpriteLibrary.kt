@@ -25,6 +25,7 @@ object SpriteLibrary {
     @Volatile private var chargeFrames: Array<Bitmap?>? = null
     @Volatile private var notifFrames: Array<Bitmap?>? = null
     @Volatile private var wallFrames: Array<Bitmap?>? = null
+    @Volatile private var shyFrames: Array<Bitmap?>? = null
     @Volatile var thorCloudBitmap: Bitmap? = null
         private set
     @Volatile var spideyCrawlBitmap: Bitmap? = null
@@ -188,6 +189,22 @@ object SpriteLibrary {
     }
 
     @Synchronized
+    private fun ensureShySet(assets: AssetManager) {
+        if (shyFrames != null) return
+        val arr = arrayOfNulls<Bitmap>(12)
+        for (i in 0 until 12) {
+            arr[i] = decodeSafe(assets, String.format(Locale.US, "sprites/spiderman/shy_%02d.webp", i + 1))
+        }
+        shyFrames = arr
+    }
+
+    fun getShyFrame(frame1Based: Int): Bitmap? {
+        val arr = shyFrames ?: return portraits[PetSpecies.SPIDERMAN]
+        val idx = (frame1Based - 1).coerceIn(0, arr.lastIndex)
+        return arr[idx] ?: portraits[PetSpecies.SPIDERMAN]
+    }
+
+    @Synchronized
     private fun ensureNotifSet(assets: AssetManager) {
         if (notifHangBitmap == null) {
             notifHangBitmap = decodeSafe(assets, "sprites/spiderman/hang_05.webp")
@@ -200,6 +217,10 @@ object SpriteLibrary {
     private fun ensureSpideyCategory(assets: AssetManager, category: String) {
         if (category == "wall") {
             ensureWallSet(assets)
+            return
+        }
+        if (category == "shy") {
+            ensureShySet(assets)
             return
         }
         if (spideyCategories.containsKey(category)) return
@@ -252,6 +273,7 @@ object SpriteLibrary {
 
     fun getSpideyFrame(category: String, frame1Based: Int): Bitmap? {
         if (category == "wall") return getWallFrame(frame1Based)
+        if (category == "shy") return getShyFrame(frame1Based)
         if (category == "daily" && frame1Based == 2) return getWallFrame(4) ?: portraits[PetSpecies.SPIDERMAN]
         val arr = spideyCategories[category] ?: spideyCategories["basic"] ?: return portraits[PetSpecies.SPIDERMAN]
         val idx = (frame1Based - 1).coerceIn(0, arr.lastIndex)
