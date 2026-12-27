@@ -680,7 +680,8 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
                 val st = it.actor.state
                 st == PetState.DRAGGING || st == PetState.FLYING || st == PetState.FLINGING ||
                     st == PetState.FALLING || st == PetState.CRAWL_ON_ICON ||
-                    st == PetState.HIDE_BEHIND_ICON || it.actor.spideyComboActive
+                    st == PetState.HIDE_BEHIND_ICON || it.actor.spideyComboActive ||
+                    (it.actor.species == PetSpecies.SPIDERMAN && it.actor.hasActiveStory())
             }
         val allResting = !highMotion && !hasWebRopes && entries.all {
             it.actor.species == PetSpecies.STUDY_SPIDEY ||

@@ -96,7 +96,7 @@ class PetPreferences(context: Context) {
         const val MAX_HEROES = 4
         private const val PREFS_NAME = "thunder_clash_prefs_v2"
         private const val KEY_ACTIVE_HEROES = "active_heroes_v5"
-        private const val KEY_SPIDEY_PACKS = "spidey_packs_v3"
+        private const val KEY_SPIDEY_PACKS = "spidey_packs_v4"
         private const val KEY_SIZE = "size_percent_v4"
         private const val KEY_ONBOARDED = "seen_onboarding_v1"
         private const val KEY_SPEED = "speed_percent"

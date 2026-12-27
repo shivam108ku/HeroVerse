@@ -101,18 +101,33 @@ class MascotRenderer {
 
         val cx = drawX + s * 0.5f
         val isSneakyLurk = actor.state == PetState.HIDE_BEHIND_ICON && !actor.isEmergingCrawlFromIcon
+        // Lively procedural bounce/float on story frames so ZERO Spider-Man pose ever looks like a frozen sticker!
+        val animExtraY = when {
+            isSneakyLurk || actor.sleepingInWebLoop -> 0f
+            isSpidey && ((actor.spideyCategory == "daily" && actor.spideyFrame == 3) ||
+                (actor.spideyCategory == "hang" && actor.spideyFrame == 9)) -> -abs(sin(t * 7.5f)) * s * 0.14f
+            isSpidey && actor.spideyCategory == "web" && actor.spideyFrame == 1 -> sin(t * 4.5f) * s * 0.05f
+            isSpidey && actor.spideyCategory == "fight" && actor.spideyFrame in listOf(1, 2, 7, 8) -> -abs(sin(t * 9.0f)) * s * 0.04f
+            else -> 0f
+        }
+        val animExtraX = if (isSpidey && actor.spideyCategory == "icon" && actor.spideyFrame == 11) {
+            sin(t * 28f) * s * 0.025f
+        } else 0f
         val cy = drawY + s * (if (actor.sleepingInWebLoop) 0.48f else 0.52f) +
-            (if (isSneakyLurk) 0f else actor.bounceOffsetY() + liftBob)
-        canvas.translate(cx, cy)
+            (if (isSneakyLurk) 0f else actor.bounceOffsetY() + liftBob + animExtraY)
+        canvas.translate(cx + animExtraX, cy)
 
-        // Subtle cozy breathing when curled up sleeping inside the wallpaper's web loop!
+        // Subtle cozy breathing when curled up sleeping OR gentle alive breathing on every story pose!
         if (actor.sleepingInWebLoop) {
             val breath = 1.0f + sin(t * 1.9f) * 0.025f
             canvas.scale(breath, breath)
+        } else if (isSpidey && !isSneakyLurk && actor.state != PetState.DRAGGING) {
+            val alive = 1.0f + sin(t * 4.2f) * 0.026f
+            canvas.scale(alive, 2f - alive)
         }
 
-        // Ground shadow ONLY for upright standing/walking/shy stances (never floating under wall climbers!)
-        if (actor.state in FLOOR_STATES && !(isSpidey && (actor.spideyCategory == "icon" || actor.spideyCategory == "wall"))) {
+        // Ground shadow ONLY for upright standing/walking stances (never floating under icon poses!)
+        if (actor.state in FLOOR_STATES && !(isSpidey && actor.spideyCategory == "icon")) {
             val shadowScale = if (isWalking || isCrawling) 1f - abs(stride) * 0.14f else 1f
             fxPaint.style = Paint.Style.FILL
             fxPaint.color = Color.argb(68, 0, 0, 0)
@@ -163,6 +178,22 @@ class MascotRenderer {
             PetState.CRAWL_ON_ICON -> canvas.rotate(actor.facing * (stride * 2.5f))
             PetState.CLIMB_CEILING -> if (!spideyPreOriented) canvas.scale(1f, -1f)
             PetState.TRIPPING -> if (!isSpidey) canvas.rotate(actor.facing * 20f, 0f, s * 0.26f)
+            PetState.WINK, PetState.IDLE, PetState.SIT -> {
+                if (isSpidey && !actor.sleepingInWebLoop) {
+                    val cat = actor.spideyCategory
+                    val fr = actor.spideyFrame
+                    when {
+                        // True 360° flips, rolls & spin-kicks!
+                        (cat == "web" && fr in listOf(5, 7, 11)) || (cat == "fight" && fr == 8) ->
+                            canvas.rotate(actor.facing * t * 390f)
+                        // Pendulum sway on web-swing / jhula!
+                        cat == "hang" && fr in listOf(2, 3, 4, 11) ->
+                            canvas.rotate(sin(t * 3.4f) * 11f, 0f, -s * 0.40f)
+                        // Subtle alive sway on every other cute/hero/emotion pose!
+                        else -> canvas.rotate(sin(t * 3.2f) * 3.6f, 0f, s * 0.32f)
+                    }
+                }
+            }
             else -> Unit
         }
 
@@ -535,9 +566,9 @@ class MascotRenderer {
     }
 
     /**
-     * Real back-view Spider-Man climbing/crawling gait (`wall_01..wall_11`):
-     *   - Uses the user's crisp 12-frame black-hoodie climbing sprite sheet directly
-     *   - Clean natural slight reach bob (no distortion or artificial slicing!)
+     * Clean crouch-prowl Spider-Man gait (`web_12` ↔ `fight_12` from pack-84):
+     *   - Uses the crisp black-hoodie pack-84 crouch/prowl poses directly
+     *   - Subtle reach bob (zero distortion or artificial slicing!)
      */
     private fun drawMovieSpiderCrawl(canvas: Canvas, bmp: Bitmap, s: Float, half: Float, stride: Float) {
         val reachY = -abs(stride) * s * 0.025f
@@ -585,12 +616,11 @@ class MascotRenderer {
     private fun selectBitmap(actor: PetActor): Bitmap? {
         val t = actor.animTime
         if (actor.species == PetSpecies.SPIDERMAN) {
-            // Horizontal icon crawl uses clean athletic crouch-prowl (`crawl_a` ↔ `crawl_b`),
-            // vertical edge climb uses clean back-view `basic_07`/`basic_08` (or `wall_01`/`wall_05`)!
+            // Horizontal icon crawl uses clean crouch-prowl (`web_12` ↔ `fight_12`),
+            // vertical edge climb uses crisp `basic_07` ↔ `basic_08` from pack-84!
             val useAltCrawl = ((t * 4.8f).toInt() % 2) == 1
             val crawlBmp = if (useAltCrawl) (SpriteLibrary.spideyCrawlBitmapB ?: SpriteLibrary.spideyCrawlBitmap)
                            else SpriteLibrary.spideyCrawlBitmap
-            val climbSeq = intArrayOf(1, 2)
             if (actor.state == PetState.CRAWL_ON_ICON) {
                 crawlBmp?.let { return it }
             }
@@ -606,7 +636,7 @@ class MascotRenderer {
                 }
                 if (cat == "basic") frame = if ((t * 6.5f).toInt() % 2 == 0) 3 else 4
             } else if (actor.state == PetState.CLIMB_LEFT || actor.state == PetState.CLIMB_RIGHT) {
-                SpriteLibrary.getWallFrame(climbSeq[(t * 5.2f).toInt() % climbSeq.size])?.let { return it }
+                return SpriteLibrary.getSpideyFrame("basic", if ((t * 5.6f).toInt() % 2 == 0) 7 else 8)
             } else if (actor.state == PetState.CLIMB_CEILING && cat == "hang" && frame in 2..4) {
                 val seq = intArrayOf(2, 3, 4, 3)
                 frame = seq[(t * 3.2f).toInt() % 4]
