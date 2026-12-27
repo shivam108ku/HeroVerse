@@ -342,8 +342,7 @@ class PetActor(
             settings.perchOnAppRows && currentRowIndex in rows.indices -> rows[currentRowIndex]
             else -> maxY
         }
-        if (realIcons.isEmpty() && state == PetState.HIDE_BEHIND_ICON) {
-            activeIconRect = null
+        if (realIcons.isEmpty() && state == PetState.HIDE_BEHIND_ICON && activeIconRect == null) {
             hideClipIconRect = null
             enterState(PetState.IDLE, 1.0f)
         }
@@ -534,7 +533,7 @@ class PetActor(
 
             PetState.HIDE_BEHIND_ICON -> {
                 val ic = activeIconRect
-                if (ic == null || realIcons.isEmpty()) {
+                if (ic == null) {
                     hideClipIconRect = null
                     isEmergingCrawlFromIcon = false
                     enterState(PetState.IDLE, 1.0f)
@@ -549,9 +548,9 @@ class PetActor(
                     // Flip facing = -1 when leaning out to the RIGHT side of the icon!
                     facing = if (hidePeekDir < 0f) 1 else -1
                     val peekTargetX = if (hidePeekDir < 0f) {
-                        (vis.left - sizePx * 0.52f).coerceIn(bounds.left, maxX)
+                        (vis.left - sizePx * 0.46f).coerceIn(bounds.left, maxX)
                     } else {
-                        (vis.right - sizePx * 0.48f).coerceIn(bounds.left, maxX)
+                        (vis.right - sizePx * 0.54f).coerceIn(bounds.left, maxX)
                     }
                     val peekTargetY = (vis.top - sizePx * 0.28f).coerceIn(bounds.top, maxY)
                     when {

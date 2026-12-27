@@ -25,6 +25,16 @@ object IconBoundsRepository {
     @Volatile
     var lastAppOpenedAtMs: Long = 0L
 
+    @Volatile
+    var scanNowCallback: (() -> Unit)? = null
+
+    fun refreshNow() {
+        try {
+            scanNowCallback?.invoke()
+        } catch (_: Exception) {
+        }
+    }
+
     fun updateIcons(newIcons: List<RectF>, onHome: Boolean) {
         icons = newIcons
         isOnHomeScreen = onHome

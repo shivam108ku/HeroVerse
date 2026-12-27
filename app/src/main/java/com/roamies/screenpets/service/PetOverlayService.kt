@@ -904,7 +904,11 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
                 vibrateWaveform(longArrayOf(0, 28), intArrayOf(0, 125))
                 return
             }
-            val realIcons = if (IconBoundsRepository.isOnHomeScreen) IconBoundsRepository.icons else emptyList()
+            // Refresh live launcher icon bounds on-demand so tapping Spidey while awake ALWAYS finds the nearest icon!
+            if (!IconBoundsRepository.isOnHomeScreen || IconBoundsRepository.icons.isEmpty()) {
+                IconBoundsRepository.refreshNow()
+            }
+            val realIcons = IconBoundsRepository.icons
             if (realIcons.isNotEmpty() && tapped.hideBehindNearestIcon(realIcons, bounds)) {
                 storm.spawnSparks(cx, cy, 8, Color.rgb(244, 248, 255), tapped.sizePx * 2.2f, 150f)
                 stormView?.visibility = View.VISIBLE
@@ -1152,6 +1156,9 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
                 .setContentIntent(openIntent)
                 .setOngoing(true)
                 .setSilent(true)
+                .setOnlyAlertOnce(true)
+                .setShowWhen(false)
+                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_DEFERRED)
                 .setPriority(NotificationCompat.PRIORITY_MIN)
                 .setVisibility(NotificationCompat.VISIBILITY_SECRET)
                 .addAction(0, if (study.studyTimerRunning) getString(R.string.action_pause) else getString(R.string.action_timer), toggleIntent)
@@ -1178,6 +1185,9 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
             .setContentIntent(openIntent)
             .setOngoing(true)
             .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_DEFERRED)
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .addAction(0, getString(R.string.action_fight), fightIntent)
@@ -1186,7 +1196,12 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
             .build()
     }
 
+    private var lastNotifSignature: String = ""
+
     private fun updateNotification() {
+        val sig = "$isPaused|${fightDirector.isActive}|${isStudyOnly()}|${entries.firstOrNull()?.actor?.studyTimerRunning}|${entries.firstOrNull()?.actor?.studyRemainingSec?.toInt() ?: 0}"
+        if (sig == lastNotifSignature) return
+        lastNotifSignature = sig
         val mgr = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         mgr.notify(NOTIFICATION_ID, buildNotification())
     }

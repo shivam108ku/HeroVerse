@@ -37,6 +37,7 @@ class IconBoundsAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         IconBoundsRepository.isServiceConnected = true
+        IconBoundsRepository.scanNowCallback = { scanCurrentWindow() }
         refreshHomePackages()
         scheduleScan(120L)
     }
@@ -45,8 +46,10 @@ class IconBoundsAccessibilityService : AccessibilityService() {
         if (event == null) return
         val pkg = event.packageName?.toString() ?: return
 
-        // Ignore our own overlay window & transient system UI chrome
-        if (pkg == packageName || pkg == "com.android.systemui") return
+        // Ignore our own overlay window & transient system UI / OS chrome (never wipe cached icon bounds!)
+        if (pkg == packageName || pkg in IGNORED_TRANSIENT_PKGS ||
+            pkg.startsWith("com.android.systemui") || pkg.startsWith("com.oplus.notification")
+        ) return
 
         if (event.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) {
             // Only record a timestamp ping for Spider-Sense reaction — ZERO text read!
@@ -57,18 +60,24 @@ class IconBoundsAccessibilityService : AccessibilityService() {
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             if (homePackages.isEmpty()) refreshHomePackages()
             if (isLauncherPackage(pkg)) {
-                scheduleScan(150L)
+                scheduleScan(120L)
             } else {
-                IconBoundsRepository.clear()
-                IconBoundsRepository.lastAppOpenedAtMs = System.currentTimeMillis()
+                // Only clear icon bounds when a REAL non-launcher app window is focused (never on toasts/popups!)
+                val rootPkg = try { rootInActiveWindow?.packageName?.toString() } catch (_: Exception) { null }
+                if (rootPkg != null && rootPkg != packageName && !isLauncherPackage(rootPkg) &&
+                    rootPkg !in IGNORED_TRANSIENT_PKGS
+                ) {
+                    IconBoundsRepository.clear()
+                    IconBoundsRepository.lastAppOpenedAtMs = System.currentTimeMillis()
+                }
             }
         } else if (isLauncherPackage(pkg) &&
             (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
                 event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED)
         ) {
             val now = System.currentTimeMillis()
-            if (now - lastScanMs > 380L) {
-                scheduleScan(120L)
+            if (now - lastScanMs > 320L) {
+                scheduleScan(100L)
             }
         }
     }
@@ -79,6 +88,7 @@ class IconBoundsAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        IconBoundsRepository.scanNowCallback = null
         IconBoundsRepository.isServiceConnected = false
         IconBoundsRepository.clear()
         super.onDestroy()
@@ -137,7 +147,11 @@ class IconBoundsAccessibilityService : AccessibilityService() {
         val root = resolveLauncherRoot() ?: return
         val rootPkg = root.packageName?.toString()
         if (rootPkg == null || rootPkg == packageName || !isLauncherPackage(rootPkg)) {
-            IconBoundsRepository.clear()
+            if (rootPkg != null && rootPkg != packageName && rootPkg !in IGNORED_TRANSIENT_PKGS &&
+                !rootPkg.startsWith("com.android.systemui")
+            ) {
+                IconBoundsRepository.clear()
+            }
             return
         }
 
@@ -187,6 +201,15 @@ class IconBoundsAccessibilityService : AccessibilityService() {
     }
 
     companion object {
+        private val IGNORED_TRANSIENT_PKGS = setOf(
+            "android",
+            "com.android.systemui",
+            "com.google.android.inputmethod.latin",
+            "com.oplus.gesture",
+            "com.oplus.safecenter",
+            "com.coloros.floatassistant"
+        )
+
         private val LAUNCHER_HINTS = listOf(
             "launcher", "miui.home", "trebuchet", "quickstep", "nexuslauncher",
             "sec.android.app.launcher", "oppo.launcher", "oplus.launcher",
