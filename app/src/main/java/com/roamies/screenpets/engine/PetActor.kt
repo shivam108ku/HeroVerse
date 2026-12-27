@@ -456,7 +456,7 @@ class PetActor(
                         spideyFrame = 7 // cozy hammock sleep right inside the wallpaper web circle!
                         squashX = 1.0f; squashY = 1.0f
                         state = PetState.SLEEP
-                        stateTimer = 20.0f // exact 20s center nap after all selected sprites finish!
+                        stateTimer = 10.0f // exact 10s center rest after every sprite action!
                     } else {
                         squashX = 1.24f; squashY = 0.78f
                         enterState(PetState.BOUNCE, 0.34f)
@@ -524,7 +524,10 @@ class PetActor(
                     else if (x >= maxX) { x = maxX; crawlDir = -1f }
                 }
                 stateTimer -= dt
-                if (stateTimer <= 0f) chooseAction(bounds, settings, rows, realIcons)
+                if (stateTimer <= 0f) {
+                    if (species == PetSpecies.SPIDERMAN) deckCompletedPendingSleep = true
+                    chooseAction(bounds, settings, rows, realIcons)
+                }
             }
 
             PetState.HIDE_BEHIND_ICON -> {
@@ -579,6 +582,7 @@ class PetActor(
                     if (stateTimer <= 0f) {
                         hideClipIconRect = null
                         isEmergingCrawlFromIcon = false
+                        if (species == PetSpecies.SPIDERMAN) deckCompletedPendingSleep = true
                         chooseAction(bounds, settings, rows, realIcons)
                     }
                 }
@@ -602,14 +606,18 @@ class PetActor(
                     val wokeFromCenter = sleepingInWebLoop
                     sleepingInWebLoop = false
                     if (wokeFromCenter && species == PetSpecies.SPIDERMAN) {
-                        refillSpideyBag(settings)
-                        pickFilteredSpideyShowcase(settings)
-                        state = PetState.WINK
-                        stateTimer = 2.0f
+                        advanceNextSpriteFromCenter(settings, bounds)
                     } else if (state == PetState.SIT_DANGLE) {
-                        if (settings.perchOnAppRows || realIcons.isNotEmpty()) flyToRandomTarget(bounds, rows, realIcons)
-                        else enterState(PetState.FALLING, 0f)
-                    } else chooseAction(bounds, settings, rows, realIcons)
+                        if (species == PetSpecies.SPIDERMAN) {
+                            deckCompletedPendingSleep = true
+                            chooseAction(bounds, settings, rows, realIcons)
+                        } else if (settings.perchOnAppRows || realIcons.isNotEmpty()) {
+                            flyToRandomTarget(bounds, rows, realIcons)
+                        } else enterState(PetState.FALLING, 0f)
+                    } else {
+                        if (species == PetSpecies.SPIDERMAN) deckCompletedPendingSleep = true
+                        chooseAction(bounds, settings, rows, realIcons)
+                    }
                 }
             }
 
@@ -619,7 +627,10 @@ class PetActor(
                     x = bounds.left
                     if (settings.allowClimbing && Random.nextFloat() < 0.5f) enterState(PetState.CLIMB_LEFT, 1.8f + Random.nextFloat() * 3.0f)
                     else enterState(PetState.WALK_RIGHT, 1.8f + Random.nextFloat() * 2.8f)
-                } else if (stateTimer <= 0f) chooseAction(bounds, settings, rows, realIcons)
+                } else if (stateTimer <= 0f) {
+                    if (species == PetSpecies.SPIDERMAN) deckCompletedPendingSleep = true
+                    chooseAction(bounds, settings, rows, realIcons)
+                }
             }
 
             PetState.WALK_RIGHT -> {
@@ -628,7 +639,10 @@ class PetActor(
                     x = maxX
                     if (settings.allowClimbing && Random.nextFloat() < 0.5f) enterState(PetState.CLIMB_RIGHT, 1.8f + Random.nextFloat() * 3.0f)
                     else enterState(PetState.WALK_LEFT, 1.8f + Random.nextFloat() * 2.8f)
-                } else if (stateTimer <= 0f) chooseAction(bounds, settings, rows, realIcons)
+                } else if (stateTimer <= 0f) {
+                    if (species == PetSpecies.SPIDERMAN) deckCompletedPendingSleep = true
+                    chooseAction(bounds, settings, rows, realIcons)
+                }
             }
 
             PetState.CLIMB_LEFT -> {
@@ -637,7 +651,10 @@ class PetActor(
                     y = bounds.top; facing = 1
                     enterState(PetState.CLIMB_CEILING, 2.8f + Random.nextFloat() * 3.2f)
                 } else if (stateTimer <= 0f) {
-                    if (settings.perchOnAppRows) flyToRandomRow(bounds, rows)
+                    if (species == PetSpecies.SPIDERMAN) {
+                        deckCompletedPendingSleep = true
+                        chooseAction(bounds, settings, rows, realIcons)
+                    } else if (settings.perchOnAppRows) flyToRandomRow(bounds, rows)
                     else { vx = sizePx * 1.4f; vy = -sizePx * 1.6f; facing = 1; currentRowIndex = rows.lastIndex; enterState(PetState.FALLING, 0f) }
                 }
             }
@@ -648,7 +665,10 @@ class PetActor(
                     y = bounds.top; facing = -1
                     enterState(PetState.CLIMB_CEILING, 2.8f + Random.nextFloat() * 3.2f)
                 } else if (stateTimer <= 0f) {
-                    if (settings.perchOnAppRows) flyToRandomRow(bounds, rows)
+                    if (species == PetSpecies.SPIDERMAN) {
+                        deckCompletedPendingSleep = true
+                        chooseAction(bounds, settings, rows, realIcons)
+                    } else if (settings.perchOnAppRows) flyToRandomRow(bounds, rows)
                     else { vx = -sizePx * 1.4f; vy = -sizePx * 1.6f; facing = -1; currentRowIndex = rows.lastIndex; enterState(PetState.FALLING, 0f) }
                 }
             }
@@ -664,7 +684,10 @@ class PetActor(
                 if (x <= bounds.left) { x = bounds.left; facing = 1 }
                 else if (x >= maxX) { x = maxX; facing = -1 }
                 if (stateTimer <= 0f) {
-                    if (Random.nextFloat() < 0.35f) enterState(PetState.SIT_DANGLE, 1.8f + Random.nextFloat() * 2.2f)
+                    if (species == PetSpecies.SPIDERMAN) {
+                        deckCompletedPendingSleep = true
+                        chooseAction(bounds, settings, rows, realIcons)
+                    } else if (Random.nextFloat() < 0.35f) enterState(PetState.SIT_DANGLE, 1.8f + Random.nextFloat() * 2.2f)
                     else if (settings.perchOnAppRows) flyToRandomRow(bounds, rows)
                     else { currentRowIndex = rows.lastIndex; enterState(PetState.FALLING, 0f) }
                 }
@@ -680,7 +703,7 @@ class PetActor(
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val isNight = hour >= settings.sleepStartHour || hour < 6
 
-        // Once ALL selected sprites in the cycle complete -> swing into center web circle & sleep 20s!
+        // After every single sprite/action completes -> rest 10s inside center web circle!
         if (species == PetSpecies.SPIDERMAN && deckCompletedPendingSleep && !isChargingMode) {
             val maxX = (bounds.right - sizePx).coerceAtLeast(bounds.left)
             val maxY = (bounds.bottom - sizePx).coerceAtLeast(bounds.top)
@@ -850,33 +873,42 @@ class PetActor(
      * Interleaved round-robin deck across EVERY selected Spider-Man pack:
      * plays frame 1 of each enabled pack, then frame 2 of each, ..., frame 12 of each
      * so EVERY single sprite the user selected appears in turn (paari-paari) with zero skips.
-     * When the last frame completes, flags `deckCompletedPendingSleep` so Spidey sleeps 20s in center!
      */
     private fun pickFilteredSpideyShowcase(settings: PetSettings): Boolean {
-        if (!deckBuiltOnce) refillSpideyBag(settings)
-        if (spideyBag.isEmpty()) {
-            deckCompletedPendingSleep = true
-            return false
-        }
+        if (!deckBuiltOnce || spideyBag.isEmpty()) refillSpideyBag(settings)
+        if (spideyBag.isEmpty()) return false
         val next = spideyBag.removeAt(spideyBag.lastIndex)
         spideyCategory = next.first
         spideyFrame = next.second
-        if (spideyBag.isEmpty()) {
-            deckCompletedPendingSleep = true
-        }
         return true
     }
 
-    /** Wakes Spidey immediately if user touches/drags him during his 20s center sleep & restarts full cycle! */
+    /** Advances to the NEXT sprite cleanly (after 10s rest OR when user touches Spidey mid-rest!). */
+    private fun advanceNextSpriteFromCenter(settings: PetSettings, bounds: PlaygroundBounds) {
+        pickFilteredSpideyShowcase(settings)
+        val nextState = when {
+            spideyCategory == "hang" -> {
+                currentRowIndex = 0
+                y = bounds.top
+                PetState.CLIMB_CEILING
+            }
+            spideyCategory == "web" && spideyFrame == 4 -> PetState.CRAWL_ON_ICON
+            spideyCategory == "emo" && spideyFrame == 6 -> PetState.TRIPPING
+            spideyCategory == "fight" && spideyFrame in listOf(3, 4) -> PetState.DEFEND_COVER
+            spideyCategory == "daily" && spideyFrame == 5 -> PetState.SLEEP
+            else -> PetState.WINK
+        }
+        squashX = 1.10f; squashY = 0.92f
+        state = nextState
+        stateTimer = if (spideyCategory == "daily" && spideyFrame == 5) 2.8f else 2.4f
+    }
+
+    /** Wakes Spidey immediately if user touches/drags him during his 10s center rest & plays the NEXT sprite! */
     fun wakeFromCenterSleepAndRestart(settings: PetSettings, bounds: PlaygroundBounds) {
         sleepingInWebLoop = false
         goingToWebLoop = false
         deckCompletedPendingSleep = false
-        refillSpideyBag(settings)
-        pickFilteredSpideyShowcase(settings)
-        squashX = 1.12f; squashY = 0.90f
-        state = PetState.WINK
-        stateTimer = 2.0f
+        advanceNextSpriteFromCenter(settings, bounds)
     }
 
     /** Extracts the visual rounded-square icon area (excluding the app label text underneath!). */
@@ -1274,7 +1306,6 @@ class PetActor(
         sleepingInWebLoop = false
         if (wasSleeping && species == PetSpecies.SPIDERMAN) {
             deckCompletedPendingSleep = false
-            refillSpideyBag(currentSettings)
         }
         enterState(PetState.DRAGGING, 0f)
     }

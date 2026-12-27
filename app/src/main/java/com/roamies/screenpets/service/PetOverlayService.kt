@@ -89,7 +89,21 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
     private var isPaused = false
     private var isScreenOn = true
     private var lastFrameNanos = 0L
+    private var lastFrameWallMs = 0L
     private var choreographerRunning = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val keepAliveWatchdog = object : Runnable {
+        override fun run() {
+            if (!isScreenOn || isPaused || stoppedByUser) return
+            val stale = System.currentTimeMillis() - lastFrameWallMs > 1800L
+            if (stale || !choreographerRunning) {
+                choreographerRunning = false
+                entries.forEach { if (it.view.visibility != View.VISIBLE) it.view.visibility = View.VISIBLE }
+                startLoop()
+            }
+            mainHandler.postDelayed(this, 2500L)
+        }
+    }
     private var postFightCooldown = 0f
     private var frameTick = 0
     private var accumDt = 0f
@@ -337,7 +351,22 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
-        scheduleSelfRestartIfNeeded(350L)
+        // Prevent swipe-away from freezing Choreographer OR silently pausing the overlay!
+        if (!stoppedByUser && prefs.isServiceEnabled && canDrawOverlays()) {
+            isPaused = false
+            mainHandler.postDelayed({
+                if (!stoppedByUser && isScreenOn && !isPaused) {
+                    choreographerRunning = false
+                    entries.forEach {
+                        it.view.visibility = View.VISIBLE
+                        it.view.invalidate()
+                    }
+                    startLoop()
+                    updateNotification()
+                }
+            }, 300L)
+            scheduleSelfRestartIfNeeded(600L)
+        }
     }
 
     private fun scheduleSelfRestartIfNeeded(delayMs: Long) {
@@ -368,6 +397,7 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
 
     override fun onDestroy() {
         stopLoop()
+        mainHandler.removeCallbacksAndMessages(null)
         shakeDetector.stop()
         fightDirector.cancel()
         screenshotObserver?.let {
@@ -610,11 +640,16 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
         if (!choreographerRunning && isScreenOn && !isPaused) {
             choreographerRunning = true
             lastFrameNanos = 0L
+            lastFrameWallMs = System.currentTimeMillis()
+            Choreographer.getInstance().removeFrameCallback(this)
             Choreographer.getInstance().postFrameCallback(this)
+            mainHandler.removeCallbacks(keepAliveWatchdog)
+            mainHandler.postDelayed(keepAliveWatchdog, 2500L)
         }
     }
 
     private fun stopLoop() {
+        mainHandler.removeCallbacks(keepAliveWatchdog)
         if (choreographerRunning) {
             choreographerRunning = false
             Choreographer.getInstance().removeFrameCallback(this)
@@ -623,6 +658,7 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
 
     override fun doFrame(frameTimeNanos: Long) {
         if (!choreographerRunning) return
+        lastFrameWallMs = System.currentTimeMillis()
         val rawDt = if (lastFrameNanos == 0L) 1f / 60f else ((frameTimeNanos - lastFrameNanos) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
         lastFrameNanos = frameTimeNanos
         accumDt += rawDt
