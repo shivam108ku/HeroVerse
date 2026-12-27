@@ -87,12 +87,12 @@ object SpriteLibrary {
             portraits[PetSpecies.STUDY_SPIDEY] = decodeSafe(assets, "sprites/spiderman/study_jhula_read.webp")
         }
         if (spideyCrawlBitmap == null) {
-            spideyCrawlBitmap = decodeSafe(assets, "sprites/spiderman/wall_04.webp")
-                ?: decodeSafe(assets, "sprites/spiderman/crawl_a.webp")
+            spideyCrawlBitmap = decodeSafe(assets, "sprites/spiderman/crawl_a.webp")
+                ?: decodeSafe(assets, "sprites/spiderman/web_12.webp")
         }
         if (spideyCrawlBitmapB == null) {
-            spideyCrawlBitmapB = decodeSafe(assets, "sprites/spiderman/wall_06.webp")
-                ?: decodeSafe(assets, "sprites/spiderman/crawl_b.webp")
+            spideyCrawlBitmapB = decodeSafe(assets, "sprites/spiderman/crawl_b.webp")
+                ?: decodeSafe(assets, "sprites/spiderman/fight_12.webp")
         }
         if (spideyPeekBitmap == null) {
             spideyPeekBitmap = decodeSafe(assets, "sprites/spiderman/peek_sneaky.webp")
@@ -183,8 +183,14 @@ object SpriteLibrary {
     }
 
     fun getWallFrame(frame1Based: Int): Bitmap? {
+        // Skip goofy waving/jumping poses wall_04/06/08/10 completely — keep clean back-view climbers & peek!
+        val safeFrame = when (frame1Based) {
+            4, 6 -> 1
+            8, 10 -> 5
+            else -> frame1Based
+        }
         val arr = wallFrames ?: return spideyCrawlBitmap
-        val idx = (frame1Based - 1).coerceIn(0, arr.lastIndex)
+        val idx = (safeFrame - 1).coerceIn(0, arr.lastIndex)
         return arr[idx] ?: spideyCrawlBitmap
     }
 

@@ -860,24 +860,22 @@ class PetActor(
     private fun refillSpideyBag(settings: PetSettings) {
         val enabled = settings.enabledSpideyPacks.ifEmpty { setOf("basic") }.toList()
         spideyBag.clear()
-        // Round-robin by frame, shuffled WITHIN each frame so every pack (incl. Shy Cute & Wall Crawl!)
-        // appears quickly right from the start AND zero frame repeats until ALL selected sprites play!
+        val skipWall = setOf(4, 6, 8, 10) // goofy waving/jumping poses removed per user feedback
         val allRounds = mutableListOf<Pair<String, Int>>()
         val roundPacks = enabled.shuffled().toMutableList()
-        // Prioritize Shy Cute & Wall Crawl in the opening round if enabled so users see them right away!
-        listOf("wall", "shy").forEach { prio ->
-            if (roundPacks.remove(prio)) roundPacks.add(0, prio)
-        }
+        // Show Shy Cute right up front in the opening round!
+        if (roundPacks.remove("shy")) roundPacks.add(0, "shy")
         val firstRound = mutableListOf<Pair<String, Int>>()
         for (cat in roundPacks) {
-            val f = (1..12).filter { !(cat == "daily" && it == 2) }.random()
-            firstRound.add(cat to f)
+            val valid = (1..12).filter { !(cat == "daily" && it == 2) && !(cat == "wall" && it in skipWall) }
+            if (valid.isNotEmpty()) firstRound.add(cat to valid.random())
         }
         val firstSet = firstRound.toSet()
         val remaining = mutableListOf<Pair<String, Int>>()
         for (f in 1..12) {
             for (cat in enabled) {
                 if (cat == "daily" && f == 2) continue // dance removed permanently
+                if (cat == "wall" && f in skipWall) continue
                 val pair = cat to f
                 if (pair !in firstSet) remaining.add(pair)
             }
@@ -885,7 +883,7 @@ class PetActor(
         remaining.shuffle()
         allRounds.addAll(firstRound)
         allRounds.addAll(remaining)
-        allRounds.reverse() // removeAt(lastIndex) plays firstRound first, then every remaining sprite!
+        allRounds.reverse()
         spideyBag.addAll(allRounds)
         deckBuiltOnce = true
     }
@@ -926,7 +924,7 @@ class PetActor(
                 startCornerWebZip(bounds, side)
                 return
             }
-            (spideyCategory == "web" && spideyFrame == 4) || spideyCategory == "wall" -> {
+            spideyCategory == "web" && spideyFrame == 4 -> {
                 activeIconRect = null
                 crawlDir = if (Random.nextBoolean()) 1f else -1f
                 x = x.coerceIn(bounds.left, maxX)

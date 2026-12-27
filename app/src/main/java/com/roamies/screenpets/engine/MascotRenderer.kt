@@ -111,8 +111,8 @@ class MascotRenderer {
             canvas.scale(breath, breath)
         }
 
-        // Ground shadow (squishes with step/crawl!)
-        if (actor.state in FLOOR_STATES && !(isSpidey && actor.spideyCategory == "icon")) {
+        // Ground shadow ONLY for upright standing/walking/shy stances (never floating under wall climbers!)
+        if (actor.state in FLOOR_STATES && !(isSpidey && (actor.spideyCategory == "icon" || actor.spideyCategory == "wall"))) {
             val shadowScale = if (isWalking || isCrawling) 1f - abs(stride) * 0.14f else 1f
             fxPaint.style = Paint.Style.FILL
             fxPaint.color = Color.argb(68, 0, 0, 0)
@@ -585,9 +585,12 @@ class MascotRenderer {
     private fun selectBitmap(actor: PetActor): Bitmap? {
         val t = actor.animTime
         if (actor.species == PetSpecies.SPIDERMAN) {
-            val crawlSeq = intArrayOf(4, 6, 8, 10)
-            val climbSeq = intArrayOf(1, 3, 5, 7, 9, 11)
-            val crawlBmp = SpriteLibrary.getWallFrame(crawlSeq[(t * 5.8f).toInt() % crawlSeq.size])
+            // Horizontal icon crawl uses clean athletic crouch-prowl (`crawl_a` ↔ `crawl_b`),
+            // vertical edge climb uses clean back-view `basic_07`/`basic_08` (or `wall_01`/`wall_05`)!
+            val useAltCrawl = ((t * 4.8f).toInt() % 2) == 1
+            val crawlBmp = if (useAltCrawl) (SpriteLibrary.spideyCrawlBitmapB ?: SpriteLibrary.spideyCrawlBitmap)
+                           else SpriteLibrary.spideyCrawlBitmap
+            val climbSeq = intArrayOf(1, 5)
             if (actor.state == PetState.CRAWL_ON_ICON) {
                 crawlBmp?.let { return it }
             }
@@ -603,7 +606,7 @@ class MascotRenderer {
                 }
                 if (cat == "basic") frame = if ((t * 6.5f).toInt() % 2 == 0) 3 else 4
             } else if (actor.state == PetState.CLIMB_LEFT || actor.state == PetState.CLIMB_RIGHT) {
-                SpriteLibrary.getWallFrame(climbSeq[(t * 6.5f).toInt() % climbSeq.size])?.let { return it }
+                SpriteLibrary.getWallFrame(climbSeq[(t * 5.2f).toInt() % climbSeq.size])?.let { return it }
             } else if (actor.state == PetState.CLIMB_CEILING && cat == "hang" && frame in 2..4) {
                 val seq = intArrayOf(2, 3, 4, 3)
                 frame = seq[(t * 3.2f).toInt() % 4]
