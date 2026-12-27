@@ -707,9 +707,7 @@ class MainActivity : AppCompatActivity() {
                 openOverlayPermissionSettings()
                 return
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission()) {
-                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
+            // Do not nag for POST_NOTIFICATIONS — Hero Verse runs silently with zero banner!
             PetOverlayService.start(this)
             binding.root.postDelayed({ refreshPermissionAndToggleUI() }, 240)
         }

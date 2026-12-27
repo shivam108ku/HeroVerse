@@ -1092,13 +1092,19 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
     private fun ensureNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val mgr = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            // Remove older louder channel so devices immediately adopt IMPORTANCE_MIN on update!
+            try { mgr.deleteNotificationChannel(LEGACY_CHANNEL_ID) } catch (_: Exception) {}
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 getString(R.string.notif_channel_name),
-                NotificationManager.IMPORTANCE_LOW
+                NotificationManager.IMPORTANCE_MIN
             ).apply {
                 description = getString(R.string.notif_channel_desc)
                 setShowBadge(false)
+                enableLights(false)
+                enableVibration(false)
+                setSound(null, null)
+                lockscreenVisibility = Notification.VISIBILITY_SECRET
             }
             mgr.createNotificationChannel(channel)
         }
@@ -1142,6 +1148,8 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
                 .setContentIntent(openIntent)
                 .setOngoing(true)
                 .setSilent(true)
+                .setPriority(NotificationCompat.PRIORITY_MIN)
+                .setVisibility(NotificationCompat.VISIBILITY_SECRET)
                 .addAction(0, if (study.studyTimerRunning) getString(R.string.action_pause) else getString(R.string.action_timer), toggleIntent)
                 .addAction(0, getString(R.string.action_reset), resetIntent)
                 .addAction(0, getString(R.string.action_stop), stopIntent)
@@ -1166,6 +1174,8 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
             .setContentIntent(openIntent)
             .setOngoing(true)
             .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .addAction(0, getString(R.string.action_fight), fightIntent)
             .addAction(0, if (isPaused) getString(R.string.action_resume) else getString(R.string.action_pause), pauseIntent)
             .addAction(0, getString(R.string.action_stop), stopIntent)
@@ -1332,7 +1342,8 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
         const val ACTION_CHARGE_DEMO = "com.roamies.screenpets.CHARGE_DEMO"
         const val ACTION_NOTIF_DELIVERY = "com.roamies.screenpets.NOTIF_DELIVERY"
 
-        private const val CHANNEL_ID = "thunder_clash_overlay_channel"
+        private const val LEGACY_CHANNEL_ID = "thunder_clash_overlay_channel"
+        private const val CHANNEL_ID = "hero_verse_quiet_channel_v2"
         private const val NOTIFICATION_ID = 4201
 
         @Volatile
