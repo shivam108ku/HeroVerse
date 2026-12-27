@@ -533,15 +533,19 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
                     (species == PetSpecies.SPIDERMAN || species == PetSpecies.STUDY_SPIDEY)
                 batteryPercent = currentBatteryPct
                 syncStudyDurations(settings.studyFocusMinutes, settings.studyBreakMinutes)
-                forceState(
-                    when (species) {
-                        PetSpecies.SPIDERMAN -> PetState.CLIMB_CEILING
-                        PetSpecies.THOR -> PetState.WALK_RIGHT
-                        PetSpecies.THANOS -> PetState.WALK_LEFT
-                        PetSpecies.STUDY_SPIDEY -> PetState.SIT
-                    },
-                    2.0f
-                )
+                if (species == PetSpecies.SPIDERMAN && !isChargingMode) {
+                    wakeFromCenterSleepAndRestart(settings, bounds)
+                } else {
+                    forceState(
+                        when (species) {
+                            PetSpecies.SPIDERMAN -> PetState.CLIMB_CEILING
+                            PetSpecies.THOR -> PetState.WALK_RIGHT
+                            PetSpecies.THANOS -> PetState.WALK_LEFT
+                            PetSpecies.STUDY_SPIDEY -> PetState.SIT
+                        },
+                        2.0f
+                    )
+                }
             }
             val params = WindowManager.LayoutParams(
                 heroWindowSize,
@@ -680,8 +684,7 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
                 val st = it.actor.state
                 st == PetState.DRAGGING || st == PetState.FLYING || st == PetState.FLINGING ||
                     st == PetState.FALLING || st == PetState.CRAWL_ON_ICON ||
-                    st == PetState.HIDE_BEHIND_ICON || it.actor.spideyComboActive ||
-                    (it.actor.species == PetSpecies.SPIDERMAN && it.actor.hasActiveStory())
+                    st == PetState.HIDE_BEHIND_ICON || it.actor.spideyComboActive
             }
         val allResting = !highMotion && !hasWebRopes && entries.all {
             it.actor.species == PetSpecies.STUDY_SPIDEY ||

@@ -5,6 +5,7 @@ import com.roamies.screenpets.data.PetSettings
 import com.roamies.screenpets.data.PetSpecies
 import com.roamies.screenpets.data.PetState
 import com.roamies.screenpets.data.PlaygroundBounds
+import com.roamies.screenpets.data.SpideyPack
 import com.roamies.screenpets.theme.MovementStyle
 import com.roamies.screenpets.theme.PhoneEvent
 import com.roamies.screenpets.theme.ThemePackRegistry
@@ -85,7 +86,7 @@ class PetActor(
     var notifCardOffsetY: Float = 0f
         private set
 
-    // Spider-Man 83-pose multi-frame animated story engine + legacy pack filter
+    // Spider-Man 84-pose state + filtered Shuffle-Bag
     var spideyCategory: String = "basic"
     var spideyFrame: Int = 1
     var spideyComboActive: Boolean = false
@@ -93,15 +94,9 @@ class PetActor(
     private var spideyComboTimer: Float = 0f
     private var lastPacksSignature: String = ""
     private val spideyBag = mutableListOf<Pair<String, Int>>()
-    private val activeStoryQueue = mutableListOf<StoryStep>()
-    private val storyDeck = mutableListOf<Int>()
-    private var storyFrameTimer: Float = 0f
-    private var storyStepActive: Boolean = false
     private var deckBuiltOnce: Boolean = false
     private var deckCompletedPendingSleep: Boolean = false
     private var currentSettings: PetSettings = PetSettings()
-
-    fun hasActiveStory(): Boolean = storyStepActive || activeStoryQueue.isNotEmpty() || storyFrameTimer > 0f
 
     // App-icon row perch & REAL launcher icon interaction tracking
     var currentRowIndex: Int = -1
@@ -176,16 +171,12 @@ class PetActor(
             return
         }
 
-        // Refill Spider-Man round-robin showcase deck & story deck whenever user toggles any pack chip!
+        // Refill Spider-Man round-robin showcase deck whenever user toggles any pack chip!
         if (species == PetSpecies.SPIDERMAN) {
             val sig = settings.enabledSpideyPacks.sorted().joinToString(",")
             if (sig != lastPacksSignature) {
                 lastPacksSignature = sig
                 deckCompletedPendingSleep = false
-                storyDeck.clear()
-                activeStoryQueue.clear()
-                storyFrameTimer = 0f
-                storyStepActive = false
                 refillSpideyBag(settings)
                 if (spideyCategory !in settings.enabledSpideyPacks) {
                     pickFilteredSpideyShowcase(settings)
@@ -332,27 +323,6 @@ class PetActor(
             }
         }
 
-        // Advance multi-frame animated Spider-Man mini-story (frames play smoothly back-to-back!)
-        if (species == PetSpecies.SPIDERMAN && storyStepActive && !spideyComboActive &&
-            !sleepingInWebLoop && !goingToWebLoop && !webZipActive &&
-            state != PetState.DRAGGING && state != PetState.FLYING && state != PetState.HIDE_BEHIND_ICON
-        ) {
-            storyFrameTimer -= dt
-            if (storyFrameTimer <= 0f) {
-                val maxXNow = (bounds.right - sizePx).coerceAtLeast(bounds.left)
-                val maxYNow = (bounds.bottom - sizePx).coerceAtLeast(bounds.top)
-                if (activeStoryQueue.isNotEmpty()) {
-                    popNextStoryStep(bounds, maxXNow, maxYNow)
-                    return
-                } else {
-                    storyStepActive = false
-                    deckCompletedPendingSleep = true
-                    chooseAction(bounds, settings, bounds.getRowFloorYs(settings.iconRowCount, sizePx), realIcons)
-                    return
-                }
-            }
-        }
-
         blinkTimer -= dt
         if (isBlinking && blinkTimer <= 0f) {
             isBlinking = false
@@ -451,9 +421,7 @@ class PetActor(
                         vx = 0f; vy = 0f
                         squashX = 0.84f; squashY = 1.16f
                         val wallState = if (webZipSide < 0) PetState.CLIMB_LEFT else PetState.CLIMB_RIGHT
-                        state = wallState
-                        stateTimer = if (storyStepActive) 1.35f else (2.8f + Random.nextFloat() * 1.6f)
-                        if (storyStepActive) storyFrameTimer = stateTimer
+                        enterState(wallState, 2.8f + Random.nextFloat() * 1.6f)
                     }
                     return
                 }
@@ -558,7 +526,7 @@ class PetActor(
                     else if (x >= maxX) { x = maxX; crawlDir = -1f }
                 }
                 stateTimer -= dt
-                if (stateTimer <= 0f && !storyStepActive) {
+                if (stateTimer <= 0f) {
                     if (species == PetSpecies.SPIDERMAN) deckCompletedPendingSleep = true
                     chooseAction(bounds, settings, rows, realIcons)
                 }
@@ -577,13 +545,13 @@ class PetActor(
                     val p = (hideElapsed / hideTotalDuration.coerceAtLeast(1f)).coerceIn(0f, 1f)
                     val centerHiddenX = vis.centerX() - sizePx * 0.5f
                     val centerHiddenY = vis.centerY() - sizePx * 0.5f
-                    // web_09 grips LEFT edge and peeks RIGHT when facing = +1;
-                    // flip facing = -1 when peeking out to the LEFT side of the icon!
-                    facing = if (hidePeekDir > 0f) 1 else -1
+                    // peek_sneaky leans LEFT with fingers on right edge when facing = +1
+                    // Flip facing = -1 when leaning out to the RIGHT side of the icon!
+                    facing = if (hidePeekDir < 0f) 1 else -1
                     val peekTargetX = if (hidePeekDir < 0f) {
-                        (vis.left - sizePx * 0.56f).coerceIn(bounds.left, maxX)
+                        (vis.left - sizePx * 0.52f).coerceIn(bounds.left, maxX)
                     } else {
-                        (vis.right - sizePx * 0.44f).coerceIn(bounds.left, maxX)
+                        (vis.right - sizePx * 0.48f).coerceIn(bounds.left, maxX)
                     }
                     val peekTargetY = (vis.top - sizePx * 0.28f).coerceIn(bounds.top, maxY)
                     when {
@@ -595,7 +563,7 @@ class PetActor(
                             y += (centerHiddenY - y) * (t * 0.5f + 0.28f).coerceAtMost(1f)
                         }
                         p < 0.72f -> {
-                            // Phase 1: sneaky sideways peek right behind the app icon edge (`web_09.webp`)!
+                            // Phase 1: sneaky sideways peek right behind the app icon edge (`peek_sneaky.webp`)!
                             isEmergingCrawlFromIcon = false
                             val t = ((p - 0.16f) / 0.20f).coerceIn(0f, 1f)
                             val ease = 1f - (1f - t) * (1f - t) * (1f - t)
@@ -603,7 +571,7 @@ class PetActor(
                             y = (centerHiddenY + (peekTargetY - centerHiddenY) * ease).coerceIn(bounds.top, maxY)
                         }
                         else -> {
-                            // Phase 2: crouch-prowl cleanly OUT from behind the real icon (`web_12 ↔ fight_12`)!
+                            // Phase 2: crawl cleanly OUT from behind the real icon (`wall_04/06/08/10`)!
                             isEmergingCrawlFromIcon = true
                             facing = if (hidePeekDir < 0f) -1 else 1
                             val t = ((p - 0.72f) / 0.28f).coerceIn(0f, 1f)
@@ -659,11 +627,9 @@ class PetActor(
                 facing = -1; y = perchFloorY; x -= baseWalk * dt; stateTimer -= dt
                 if (x <= bounds.left) {
                     x = bounds.left
-                    if (storyStepActive) {
-                        facing = 1; state = PetState.WALK_RIGHT
-                    } else if (settings.allowClimbing && Random.nextFloat() < 0.5f) enterState(PetState.CLIMB_LEFT, 1.8f + Random.nextFloat() * 3.0f)
+                    if (settings.allowClimbing && Random.nextFloat() < 0.5f) enterState(PetState.CLIMB_LEFT, 1.8f + Random.nextFloat() * 3.0f)
                     else enterState(PetState.WALK_RIGHT, 1.8f + Random.nextFloat() * 2.8f)
-                } else if (stateTimer <= 0f && !storyStepActive) {
+                } else if (stateTimer <= 0f) {
                     if (species == PetSpecies.SPIDERMAN) deckCompletedPendingSleep = true
                     chooseAction(bounds, settings, rows, realIcons)
                 }
@@ -673,11 +639,9 @@ class PetActor(
                 facing = 1; y = perchFloorY; x += baseWalk * dt; stateTimer -= dt
                 if (x >= maxX) {
                     x = maxX
-                    if (storyStepActive) {
-                        facing = -1; state = PetState.WALK_LEFT
-                    } else if (settings.allowClimbing && Random.nextFloat() < 0.5f) enterState(PetState.CLIMB_RIGHT, 1.8f + Random.nextFloat() * 3.0f)
+                    if (settings.allowClimbing && Random.nextFloat() < 0.5f) enterState(PetState.CLIMB_RIGHT, 1.8f + Random.nextFloat() * 3.0f)
                     else enterState(PetState.WALK_LEFT, 1.8f + Random.nextFloat() * 2.8f)
-                } else if (stateTimer <= 0f && !storyStepActive) {
+                } else if (stateTimer <= 0f) {
                     if (species == PetSpecies.SPIDERMAN) deckCompletedPendingSleep = true
                     chooseAction(bounds, settings, rows, realIcons)
                 }
@@ -687,9 +651,8 @@ class PetActor(
                 facing = -1; x = bounds.left; y -= baseClimb * dt; stateTimer -= dt
                 if (y <= bounds.top) {
                     y = bounds.top; facing = 1
-                    if (storyStepActive) { state = PetState.CLIMB_CEILING }
-                    else enterState(PetState.CLIMB_CEILING, 2.8f + Random.nextFloat() * 3.2f)
-                } else if (stateTimer <= 0f && !storyStepActive) {
+                    enterState(PetState.CLIMB_CEILING, 2.8f + Random.nextFloat() * 3.2f)
+                } else if (stateTimer <= 0f) {
                     if (species == PetSpecies.SPIDERMAN) {
                         deckCompletedPendingSleep = true
                         chooseAction(bounds, settings, rows, realIcons)
@@ -702,9 +665,8 @@ class PetActor(
                 facing = 1; x = maxX; y -= baseClimb * dt; stateTimer -= dt
                 if (y <= bounds.top) {
                     y = bounds.top; facing = -1
-                    if (storyStepActive) { state = PetState.CLIMB_CEILING }
-                    else enterState(PetState.CLIMB_CEILING, 2.8f + Random.nextFloat() * 3.2f)
-                } else if (stateTimer <= 0f && !storyStepActive) {
+                    enterState(PetState.CLIMB_CEILING, 2.8f + Random.nextFloat() * 3.2f)
+                } else if (stateTimer <= 0f) {
                     if (species == PetSpecies.SPIDERMAN) {
                         deckCompletedPendingSleep = true
                         chooseAction(bounds, settings, rows, realIcons)
@@ -723,7 +685,7 @@ class PetActor(
                 stateTimer -= dt
                 if (x <= bounds.left) { x = bounds.left; facing = 1 }
                 else if (x >= maxX) { x = maxX; facing = -1 }
-                if (stateTimer <= 0f && !storyStepActive) {
+                if (stateTimer <= 0f) {
                     if (species == PetSpecies.SPIDERMAN) {
                         deckCompletedPendingSleep = true
                         chooseAction(bounds, settings, rows, realIcons)
@@ -823,17 +785,34 @@ class PetActor(
             }
 
             when {
-                // 60% of actions play a lively multi-frame animated mini-story from pack-84!
-                roll < 0.60f -> {
-                    startNextSpideyStory(settings, bounds)
+                // 52% of actions strictly advance through every selected sprite frame (paari-paari)!
+                roll < 0.52f -> {
+                    if (!pickFilteredSpideyShowcase(settings)) {
+                        chooseAction(bounds, settings, rows, realIcons)
+                        return
+                    }
+                    val nextState = when {
+                        spideyCategory == "hang" -> {
+                            currentRowIndex = 0
+                            y = bounds.top
+                            PetState.CLIMB_CEILING
+                        }
+                        spideyCategory == "web" && spideyFrame == 4 -> PetState.CRAWL_ON_ICON
+                        spideyCategory == "emo" && spideyFrame == 6 -> PetState.TRIPPING
+                        spideyCategory == "fight" && spideyFrame in listOf(3, 4) -> PetState.DEFEND_COVER
+                        spideyCategory == "daily" && spideyFrame == 5 -> PetState.SLEEP
+                        else -> PetState.WINK
+                    }
+                    state = nextState
+                    stateTimer = if (spideyCategory == "daily" && spideyFrame == 5) 2.8f else 2.0f
                 }
                 // Shoot diagonal web to lower-LEFT or lower-RIGHT corner -> stick to wall -> crawl up!
-                settings.allowClimbing && settings.swingOnRelease && roll < 0.76f -> {
+                settings.allowClimbing && settings.swingOnRelease && roll < 0.70f -> {
                     val side = if (x + sizePx * 0.5f < bounds.left + bounds.width * 0.5f) 1 else -1
                     startCornerWebZip(bounds, side)
                 }
-                settings.perchOnAppRows && rows.size > 1 && roll < 0.85f -> flyToRandomTarget(bounds, rows, realIcons)
-                roll < 0.93f -> {
+                settings.perchOnAppRows && rows.size > 1 && roll < 0.80f -> flyToRandomTarget(bounds, rows, realIcons)
+                roll < 0.90f -> {
                     activeIconRect = realIcons.randomOrNull()
                     crawlDir = if (Random.nextBoolean()) 1f else -1f
                     enterState(PetState.CRAWL_ON_ICON, 2.4f)
@@ -880,22 +859,26 @@ class PetActor(
     }
 
     private fun refillSpideyBag(settings: PetSettings) {
-        val enabled = settings.enabledSpideyPacks.ifEmpty { setOf("basic") }.toList()
+        val enabledSet = settings.enabledSpideyPacks.ifEmpty { setOf("basic") }
+        lastPacksSignature = settings.enabledSpideyPacks.sorted().joinToString(",")
         spideyBag.clear()
-        val remaining = mutableListOf<Pair<String, Int>>()
-        for (f in 1..12) {
-            for (cat in enabled) {
+        val orderedPacks = SpideyPack.entries.map { it.id }.filter { it in enabledSet }
+        val extras = enabledSet.filter { it !in orderedPacks }
+        val fullOrder = orderedPacks + extras
+        // Push ascending (basic_01 .. shy_12) so removeAt(lastIndex) starts from the LAST pack & frame (shy_12 -> shy_11 -> ... -> basic_01)!
+        for (cat in fullOrder) {
+            for (f in 1..12) {
                 if (cat == "daily" && f == 2) continue // dance removed permanently
-                remaining.add(cat to f)
+                spideyBag.add(cat to f)
             }
         }
-        remaining.shuffle()
-        spideyBag.addAll(remaining)
         deckBuiltOnce = true
     }
 
     /**
-     * Interleaved round-robin deck across EVERY selected Spider-Man pack (fallback single frame).
+     * Interleaved round-robin deck across EVERY selected Spider-Man pack:
+     * plays frame 1 of each enabled pack, then frame 2 of each, ..., frame 12 of each
+     * so EVERY single sprite the user selected appears in turn (paari-paari) with zero skips.
      */
     private fun pickFilteredSpideyShowcase(settings: PetSettings): Boolean {
         if (!deckBuiltOnce || spideyBag.isEmpty()) refillSpideyBag(settings)
@@ -906,125 +889,51 @@ class PetActor(
         return true
     }
 
-    /** Picks & plays the next shuffled multi-frame animated mini-story from pack-84 (ZERO dance!). */
-    private fun startNextSpideyStory(settings: PetSettings, bounds: PlaygroundBounds) {
-        val enabled = settings.enabledSpideyPacks.ifEmpty { setOf("basic") }
-        val usableIndices = SPIDEY_STORIES.indices.filter { idx ->
-            SPIDEY_STORIES[idx].any { it.cat in enabled }
-        }
-        if (usableIndices.isEmpty()) {
-            activeStoryQueue.clear()
-            storyStepActive = false
-            storyFrameTimer = 0f
-            pickFilteredSpideyShowcase(settings)
-            state = PetState.WINK
-            stateTimer = 2.0f
-            return
-        }
-        if (storyDeck.isEmpty()) {
-            storyDeck.addAll(usableIndices.shuffled())
-        }
-        val storyIdx = storyDeck.removeAt(storyDeck.lastIndex)
-        val filtered = SPIDEY_STORIES[storyIdx].filter { it.cat in enabled && !(it.cat == "daily" && it.frame == 2) }
-        activeStoryQueue.clear()
-        activeStoryQueue.addAll(filtered)
+    /** Advances to the NEXT sprite cleanly (after 10s rest OR when user touches Spidey mid-rest!). */
+    private fun advanceNextSpriteFromCenter(settings: PetSettings, bounds: PlaygroundBounds) {
         isWebSwingHang = false
         webZipActive = false
         goingToWebLoop = false
         sleepingInWebLoop = false
         eventLockTimer = 0f
         activePhoneEvent = null
-        activeIconRect = null
-        hideClipIconRect = null
+        pickFilteredSpideyShowcase(settings)
         val maxX = (bounds.right - sizePx).coerceAtLeast(bounds.left)
         val maxY = (bounds.bottom - sizePx).coerceAtLeast(bounds.top)
-        snapToNearestRow(bounds, settings)
-        x = x.coerceIn(bounds.left, maxX)
-        y = perchFloorY.coerceIn(bounds.top, maxY)
-        storyStepActive = true
-        popNextStoryStep(bounds, maxX, maxY)
-    }
-
-    private fun popNextStoryStep(bounds: PlaygroundBounds, maxX: Float, maxY: Float) {
-        if (activeStoryQueue.isEmpty()) {
-            storyStepActive = false
-            storyFrameTimer = 0f
-            return
-        }
-        val step = activeStoryQueue.removeAt(0)
-        spideyCategory = step.cat
-        spideyFrame = step.frame
-        storyFrameTimer = step.duration
-        squashX = 1.13f
-        squashY = 0.89f
-        emitTrailNow = true
-
-        when (step.motion) {
-            MOTION_ZIP_CORNER -> {
-                val side = if (x + sizePx * 0.5f < bounds.left + bounds.width * 0.5f) 1 else -1
-                startCornerWebZip(bounds, side, clearStory = false)
-            }
-            MOTION_WALK -> {
-                val dirLeft = if (x <= bounds.left + sizePx * 0.25f) false
-                              else if (x >= maxX - sizePx * 0.25f) true
-                              else Random.nextBoolean()
-                facing = if (dirLeft) -1 else 1
-                state = if (dirLeft) PetState.WALK_LEFT else PetState.WALK_RIGHT
-                stateTimer = step.duration + 0.15f
-            }
-            MOTION_CRAWL -> {
-                crawlDir = if (x <= bounds.left + sizePx * 0.25f) 1f
-                           else if (x >= maxX - sizePx * 0.25f) -1f
-                           else if (Random.nextBoolean()) 1f else -1f
-                facing = if (crawlDir > 0f) 1 else -1
-                state = PetState.CRAWL_ON_ICON
-                stateTimer = step.duration + 0.15f
-            }
-            MOTION_CLIMB -> {
-                val onLeft = x + sizePx * 0.5f < bounds.left + bounds.width * 0.5f
-                x = if (onLeft) bounds.left else maxX
-                facing = if (onLeft) -1 else 1
-                state = if (onLeft) PetState.CLIMB_LEFT else PetState.CLIMB_RIGHT
-                stateTimer = step.duration + 0.15f
-            }
-            MOTION_HANG -> {
+        val nextState = when {
+            spideyCategory == "hang" -> {
                 currentRowIndex = 0
                 y = bounds.top
-                perchFloorY = bounds.top
-                state = PetState.CLIMB_CEILING
-                stateTimer = step.duration + 0.20f
+                PetState.CLIMB_CEILING
             }
-            MOTION_SLEEP -> {
-                y = perchFloorY.coerceIn(bounds.top, maxY)
-                state = PetState.SLEEP
-                stateTimer = step.duration + 0.15f
+            spideyCategory == "wall" && spideyFrame in listOf(1, 3, 5, 7, 9, 11) -> {
+                val side = if (Random.nextBoolean()) -1 else 1
+                startCornerWebZip(bounds, side)
+                return
             }
-            MOTION_TRIP -> {
-                y = perchFloorY.coerceIn(bounds.top, maxY)
-                state = PetState.TRIPPING
-                stateTimer = step.duration + 0.15f
+            spideyCategory == "web" && spideyFrame == 4 -> {
+                activeIconRect = null
+                crawlDir = if (Random.nextBoolean()) 1f else -1f
+                x = x.coerceIn(bounds.left, maxX)
+                y = y.coerceIn(bounds.top, maxY)
+                perchFloorY = y
+                PetState.CRAWL_ON_ICON
             }
-            MOTION_DEFEND -> {
-                y = perchFloorY.coerceIn(bounds.top, maxY)
-                state = PetState.DEFEND_COVER
-                stateTimer = step.duration + 0.15f
-            }
-            else -> {
-                if (state == PetState.CLIMB_CEILING) {
-                    y = perchFloorY.coerceIn(bounds.top, maxY)
-                }
-                state = PetState.WINK
-                stateTimer = step.duration + 0.20f
-            }
+            spideyCategory == "emo" && spideyFrame == 6 -> PetState.TRIPPING
+            spideyCategory == "fight" && spideyFrame in listOf(3, 4) -> PetState.DEFEND_COVER
+            spideyCategory == "daily" && spideyFrame == 5 -> PetState.SLEEP
+            else -> PetState.WINK
+        }
+        squashX = 1.10f; squashY = 0.92f
+        state = nextState
+        stateTimer = when {
+            nextState == PetState.CRAWL_ON_ICON -> 3.0f
+            spideyCategory == "daily" && spideyFrame == 5 -> 3.0f
+            else -> 2.8f
         }
     }
 
-    /** Advances to the NEXT animated multi-frame story (after 10s rest OR when user touches Spidey mid-rest!). */
-    private fun advanceNextSpriteFromCenter(settings: PetSettings, bounds: PlaygroundBounds) {
-        startNextSpideyStory(settings, bounds)
-    }
-
-    /** Wakes Spidey immediately if user touches/drags him during his 10s center rest & plays the NEXT animated story! */
+    /** Wakes Spidey immediately if user touches/drags him during his 10s center rest & plays the NEXT sprite! */
     fun wakeFromCenterSleepAndRestart(settings: PetSettings, bounds: PlaygroundBounds) {
         deckCompletedPendingSleep = false
         advanceNextSpriteFromCenter(settings, bounds)
@@ -1227,7 +1136,7 @@ class PetActor(
         val vis = visualIconRect(nearest)
         activeIconRect = nearest
         hideClipIconRect = vis
-        // Prefer peeking on the LEFT edge (flips web_09 cleanly), or RIGHT edge if near screen edge!
+        // Prefer peeking on the LEFT edge (matches natural pose of peek_sneaky.webp), flip RIGHT if near screen edge!
         hidePeekDir = if (vis.left > sizePx * 0.72f) -1f else 1f
         hideElapsed = 0f
         isEmergingCrawlFromIcon = false
@@ -1235,9 +1144,6 @@ class PetActor(
         sleepingInWebLoop = false
         isWebSwingHang = false
         spideyComboActive = false
-        activeStoryQueue.clear()
-        storyStepActive = false
-        storyFrameTimer = 0f
         eventLockTimer = 0f
         hideTotalDuration = 4.6f
         enterState(PetState.HIDE_BEHIND_ICON, hideTotalDuration)
@@ -1292,13 +1198,8 @@ class PetActor(
     fun webZipProgress(): Float = (webZipElapsed / webZipDuration.coerceAtLeast(0.1f)).coerceIn(0f, 1f)
 
     /** Shoots a diagonal web to the lower-LEFT (-1) or lower-RIGHT (+1) wall/corner, zips across, sticks & crawls up! */
-    fun startCornerWebZip(bounds: PlaygroundBounds, side: Int, clearStory: Boolean = true) {
+    fun startCornerWebZip(bounds: PlaygroundBounds, side: Int) {
         if (species != PetSpecies.SPIDERMAN) return
-        if (clearStory) {
-            activeStoryQueue.clear()
-            storyStepActive = false
-            storyFrameTimer = 0f
-        }
         val maxX = (bounds.right - sizePx).coerceAtLeast(bounds.left)
         val maxY = (bounds.bottom - sizePx).coerceAtLeast(bounds.top)
         webZipSide = if (side < 0) -1 else 1
@@ -1427,9 +1328,6 @@ class PetActor(
         prevDragX = x; vx = 0f; vy = 0f
         squashX = 0.9f; squashY = 1.12f
         spideyComboActive = false
-        activeStoryQueue.clear()
-        storyStepActive = false
-        storyFrameTimer = 0f
         webZipActive = false
         val wasSleeping = sleepingInWebLoop
         goingToWebLoop = false
@@ -1518,160 +1416,6 @@ class PetActor(
     }
 
     companion object {
-        private data class StoryStep(
-            val cat: String,
-            val frame: Int,
-            val duration: Float,
-            val motion: Int = MOTION_STAY
-        )
-
-        private const val MOTION_STAY = 0
-        private const val MOTION_WALK = 1
-        private const val MOTION_CRAWL = 2
-        private const val MOTION_CLIMB = 3
-        private const val MOTION_HANG = 4
-        private const val MOTION_SLEEP = 5
-        private const val MOTION_TRIP = 6
-        private const val MOTION_DEFEND = 7
-        private const val MOTION_ZIP_CORNER = 8
-
-        /**
-         * 11 lively multi-frame mini-stories built from `spiderman-big-action-pack-84`
-         * matching README-STORY-ACTIONS.md (ZERO `daily_02` dance!). Covers ALL 83 sprites!
-         */
-        private val SPIDEY_STORIES: List<List<StoryStep>> = listOf(
-            // 1. Morning Wake & Stretch
-            listOf(
-                StoryStep("daily", 5, 0.70f, MOTION_SLEEP),
-                StoryStep("daily", 6, 0.62f),
-                StoryStep("daily", 1, 0.58f),
-                StoryStep("basic", 2, 0.48f),
-                StoryStep("basic", 3, 0.68f, MOTION_WALK),
-                StoryStep("basic", 4, 0.68f, MOTION_WALK),
-                StoryStep("daily", 3, 0.58f),
-                StoryStep("daily", 11, 0.64f)
-            ),
-            // 2. Rooftop Walk & Climb
-            listOf(
-                StoryStep("basic", 1, 0.45f),
-                StoryStep("basic", 3, 0.72f, MOTION_WALK),
-                StoryStep("basic", 4, 0.72f, MOTION_WALK),
-                StoryStep("basic", 7, 0.56f, MOTION_CLIMB),
-                StoryStep("basic", 8, 0.56f, MOTION_CLIMB),
-                StoryStep("basic", 6, 0.62f),
-                StoryStep("web", 9, 0.64f),
-                StoryStep("web", 1, 0.60f),
-                StoryStep("web", 12, 0.64f)
-            ),
-            // 3. Acrobat Flip & Roll
-            listOf(
-                StoryStep("web", 2, 0.46f),
-                StoryStep("web", 4, 0.76f, MOTION_CRAWL),
-                StoryStep("web", 5, 0.56f),
-                StoryStep("web", 7, 0.56f),
-                StoryStep("web", 11, 0.56f),
-                StoryStep("web", 10, 0.54f),
-                StoryStep("web", 12, 0.62f),
-                StoryStep("emo", 1, 0.66f),
-                StoryStep("emo", 9, 0.60f)
-            ),
-            // 4. Snack Time & Joy
-            listOf(
-                StoryStep("emo", 12, 0.55f),
-                StoryStep("daily", 4, 0.74f, MOTION_WALK),
-                StoryStep("daily", 7, 0.72f),
-                StoryStep("daily", 8, 0.70f),
-                StoryStep("emo", 1, 0.56f),
-                StoryStep("daily", 11, 0.60f),
-                StoryStep("daily", 12, 0.68f)
-            ),
-            // 5. Hero Fight Combo
-            listOf(
-                StoryStep("basic", 12, 0.46f),
-                StoryStep("fight", 6, 0.52f),
-                StoryStep("fight", 1, 0.42f),
-                StoryStep("fight", 2, 0.42f),
-                StoryStep("fight", 3, 0.42f),
-                StoryStep("fight", 4, 0.46f, MOTION_DEFEND),
-                StoryStep("fight", 7, 0.44f),
-                StoryStep("fight", 8, 0.52f),
-                StoryStep("fight", 5, 0.48f),
-                StoryStep("fight", 9, 0.48f),
-                StoryStep("fight", 10, 0.72f)
-            ),
-            // 6. Fall & Brave Comeback
-            listOf(
-                StoryStep("basic", 9, 0.48f),
-                StoryStep("basic", 11, 0.44f),
-                StoryStep("fight", 11, 0.62f, MOTION_TRIP),
-                StoryStep("emo", 2, 0.52f),
-                StoryStep("emo", 3, 0.54f),
-                StoryStep("fight", 12, 0.64f),
-                StoryStep("fight", 6, 0.50f),
-                StoryStep("fight", 10, 0.68f)
-            ),
-            // 7. Web Jhula Swing (Top Hang Pack)
-            listOf(
-                StoryStep("hang", 10, 0.56f, MOTION_HANG),
-                StoryStep("hang", 8, 0.56f, MOTION_HANG),
-                StoryStep("hang", 1, 0.44f, MOTION_HANG),
-                StoryStep("hang", 2, 0.42f, MOTION_HANG),
-                StoryStep("hang", 3, 0.36f, MOTION_HANG),
-                StoryStep("hang", 4, 0.42f, MOTION_HANG),
-                StoryStep("hang", 3, 0.36f, MOTION_HANG),
-                StoryStep("hang", 2, 0.42f, MOTION_HANG),
-                StoryStep("hang", 5, 0.68f, MOTION_HANG),
-                StoryStep("hang", 9, 0.60f, MOTION_HANG),
-                StoryStep("hang", 12, 0.64f, MOTION_HANG)
-            ),
-            // 8. Mini App-Icon Playground
-            listOf(
-                StoryStep("icon", 1, 0.72f),
-                StoryStep("icon", 2, 0.56f),
-                StoryStep("icon", 3, 0.58f),
-                StoryStep("icon", 4, 0.56f),
-                StoryStep("icon", 5, 0.60f),
-                StoryStep("icon", 11, 0.66f),
-                StoryStep("icon", 12, 0.60f),
-                StoryStep("icon", 6, 0.64f, MOTION_SLEEP)
-            ),
-            // 9. Emotion Express
-            listOf(
-                StoryStep("emo", 5, 0.52f),
-                StoryStep("emo", 4, 0.52f),
-                StoryStep("emo", 11, 0.62f),
-                StoryStep("emo", 10, 0.64f),
-                StoryStep("emo", 6, 0.62f, MOTION_TRIP),
-                StoryStep("emo", 7, 0.54f),
-                StoryStep("emo", 12, 0.56f),
-                StoryStep("daily", 10, 0.60f),
-                StoryStep("daily", 12, 0.66f)
-            ),
-            // 10. Corner Web-Zip & Edge Stick
-            listOf(
-                StoryStep("web", 2, 0.44f),
-                StoryStep("web", 1, 0.72f, MOTION_ZIP_CORNER),
-                StoryStep("icon", 7, 0.54f),
-                StoryStep("icon", 8, 0.54f),
-                StoryStep("icon", 10, 0.56f),
-                StoryStep("icon", 9, 0.60f),
-                StoryStep("web", 8, 0.56f),
-                StoryStep("web", 3, 0.64f, MOTION_HANG),
-                StoryStep("web", 6, 0.60f, MOTION_HANG)
-            ),
-            // 11. Quiet Reading & Hammock
-            listOf(
-                StoryStep("basic", 5, 0.54f),
-                StoryStep("daily", 9, 0.78f),
-                StoryStep("emo", 12, 0.54f),
-                StoryStep("daily", 8, 0.64f),
-                StoryStep("hang", 11, 0.64f, MOTION_HANG),
-                StoryStep("hang", 6, 0.64f, MOTION_HANG),
-                StoryStep("emo", 8, 0.60f, MOTION_SLEEP),
-                StoryStep("hang", 7, 0.70f, MOTION_SLEEP)
-            )
-        )
-
         private val SPIDEY_COMBO = listOf(
             "basic" to 12,
             "fight" to 1,
