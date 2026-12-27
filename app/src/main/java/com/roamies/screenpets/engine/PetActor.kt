@@ -274,7 +274,7 @@ class PetActor(
         }
 
         // Smooth damping pendulum web hang when Spider-Man is released!
-        if (isWebSwingHang && species == PetSpecies.SPIDERMAN && state == PetState.CLIMB_CEILING) {
+            if (isWebSwingHang && species == PetSpecies.SPIDERMAN && state == PetState.CLIMB_CEILING) {
             swingAmpDeg *= (1f - dt * 0.42f).coerceAtLeast(0.85f)
             if (abs(swingAmpDeg) < 2.2f) {
                 swingAmpDeg = 0f
@@ -295,6 +295,7 @@ class PetActor(
             stateTimer -= dt
             if (stateTimer <= 0f) {
                 isWebSwingHang = false
+                deckCompletedPendingSleep = true
                 chooseAction(bounds, settings, bounds.getRowFloorYs(settings.iconRowCount, sizePx), realIcons)
             }
             return
@@ -857,15 +858,35 @@ class PetActor(
     }
 
     private fun refillSpideyBag(settings: PetSettings) {
-        val enabledSorted = settings.enabledSpideyPacks.sorted().ifEmpty { listOf("basic") }
+        val enabled = settings.enabledSpideyPacks.ifEmpty { setOf("basic") }.toList()
         spideyBag.clear()
+        // Round-robin by frame, shuffled WITHIN each frame so every pack (incl. Shy Cute & Wall Crawl!)
+        // appears quickly right from the start AND zero frame repeats until ALL selected sprites play!
+        val allRounds = mutableListOf<Pair<String, Int>>()
+        val roundPacks = enabled.shuffled().toMutableList()
+        // Prioritize Shy Cute & Wall Crawl in the opening round if enabled so users see them right away!
+        listOf("wall", "shy").forEach { prio ->
+            if (roundPacks.remove(prio)) roundPacks.add(0, prio)
+        }
+        val firstRound = mutableListOf<Pair<String, Int>>()
+        for (cat in roundPacks) {
+            val f = (1..12).filter { !(cat == "daily" && it == 2) }.random()
+            firstRound.add(cat to f)
+        }
+        val firstSet = firstRound.toSet()
+        val remaining = mutableListOf<Pair<String, Int>>()
         for (f in 1..12) {
-            for (cat in enabledSorted) {
+            for (cat in enabled) {
                 if (cat == "daily" && f == 2) continue // dance removed permanently
-                spideyBag.add(cat to f)
+                val pair = cat to f
+                if (pair !in firstSet) remaining.add(pair)
             }
         }
-        spideyBag.reverse()
+        remaining.shuffle()
+        allRounds.addAll(firstRound)
+        allRounds.addAll(remaining)
+        allRounds.reverse() // removeAt(lastIndex) plays firstRound first, then every remaining sprite!
+        spideyBag.addAll(allRounds)
         deckBuiltOnce = true
     }
 
@@ -885,14 +906,34 @@ class PetActor(
 
     /** Advances to the NEXT sprite cleanly (after 10s rest OR when user touches Spidey mid-rest!). */
     private fun advanceNextSpriteFromCenter(settings: PetSettings, bounds: PlaygroundBounds) {
+        isWebSwingHang = false
+        webZipActive = false
+        goingToWebLoop = false
+        sleepingInWebLoop = false
+        eventLockTimer = 0f
+        activePhoneEvent = null
         pickFilteredSpideyShowcase(settings)
+        val maxX = (bounds.right - sizePx).coerceAtLeast(bounds.left)
+        val maxY = (bounds.bottom - sizePx).coerceAtLeast(bounds.top)
         val nextState = when {
             spideyCategory == "hang" -> {
                 currentRowIndex = 0
                 y = bounds.top
                 PetState.CLIMB_CEILING
             }
-            spideyCategory == "web" && spideyFrame == 4 -> PetState.CRAWL_ON_ICON
+            spideyCategory == "wall" && spideyFrame in listOf(1, 3, 5, 7, 9, 11) -> {
+                val side = if (Random.nextBoolean()) -1 else 1
+                startCornerWebZip(bounds, side)
+                return
+            }
+            (spideyCategory == "web" && spideyFrame == 4) || spideyCategory == "wall" -> {
+                activeIconRect = null
+                crawlDir = if (Random.nextBoolean()) 1f else -1f
+                x = x.coerceIn(bounds.left, maxX)
+                y = y.coerceIn(bounds.top, maxY)
+                perchFloorY = y
+                PetState.CRAWL_ON_ICON
+            }
             spideyCategory == "emo" && spideyFrame == 6 -> PetState.TRIPPING
             spideyCategory == "fight" && spideyFrame in listOf(3, 4) -> PetState.DEFEND_COVER
             spideyCategory == "daily" && spideyFrame == 5 -> PetState.SLEEP
@@ -900,13 +941,15 @@ class PetActor(
         }
         squashX = 1.10f; squashY = 0.92f
         state = nextState
-        stateTimer = if (spideyCategory == "daily" && spideyFrame == 5) 2.8f else 2.4f
+        stateTimer = when {
+            nextState == PetState.CRAWL_ON_ICON -> 3.0f
+            spideyCategory == "daily" && spideyFrame == 5 -> 3.0f
+            else -> 2.8f
+        }
     }
 
     /** Wakes Spidey immediately if user touches/drags him during his 10s center rest & plays the NEXT sprite! */
     fun wakeFromCenterSleepAndRestart(settings: PetSettings, bounds: PlaygroundBounds) {
-        sleepingInWebLoop = false
-        goingToWebLoop = false
         deckCompletedPendingSleep = false
         advanceNextSpriteFromCenter(settings, bounds)
     }

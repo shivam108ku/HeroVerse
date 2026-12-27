@@ -873,7 +873,7 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
         if (fired && sound != null) SoundEffects.play(sound)
     }
 
-    private fun handleHeroTap(tapped: PetActor) {
+    private fun handleHeroTap(tapped: PetActor, wasSleepingOnDown: Boolean = false) {
         if (tapped.species == PetSpecies.STUDY_SPIDEY) {
             tapped.toggleStudyTimer()
             SoundEffects.play(ThemePackRegistry.STUDY_SPIDEY.tapSound)
@@ -890,11 +890,10 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
         val cy = tapped.y + tapped.sizePx * 0.5f
 
         // Tapping Spider-Man on Home Screen immediately hides him BEHIND the nearest real app icon,
-        // then he peeks out and crawls back out! Falls back to cute reaction/combo inside other apps.
+        // OR if he was resting in the center web circle -> wakes him straight to the NEXT sprite!
         if (tapped.species == PetSpecies.SPIDERMAN) {
             SoundEffects.play(ThemePackRegistry.SPIDERMAN.tapSound)
-            // Touching Spidey during his 20s center web-circle nap wakes him & restarts the full cycle!
-            if (tapped.sleepingInWebLoop) {
+            if (wasSleepingOnDown || tapped.sleepingInWebLoop) {
                 tapped.wakeFromCenterSleepAndRestart(settings, bounds)
                 storm.spawnSparks(cx, cy, 8, Color.rgb(244, 248, 255), tapped.sizePx * 2.0f, 150f)
                 stormView?.visibility = View.VISIBLE
@@ -919,16 +918,12 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
                     ).show()
                 }
             }
-            if (Random.nextFloat() < 0.6f) {
-                tapped.triggerThemeEvent(PhoneEvent.TAP_REACTION, 2.2f)
-            } else {
-                tapped.startSpideyWebCombo()
-            }
-            storm.spawnShockRing(cx, cy, Color.rgb(244, 248, 255), tapped.sizePx * 0.95f, 0.28f)
-            storm.spawnSparks(cx, cy, 10, Color.rgb(244, 248, 255), tapped.sizePx * 2.8f, 180f)
-            storm.spawnSparks(cx, cy, 8, Color.rgb(239, 68, 68), tapped.sizePx * 2.5f, 220f)
+            // Advance cleanly to the NEXT sprite from all selected packs (no ceiling teleport on tap!)
+            tapped.wakeFromCenterSleepAndRestart(settings, bounds)
+            storm.spawnShockRing(cx, cy, Color.rgb(244, 248, 255), tapped.sizePx * 0.90f, 0.25f)
+            storm.spawnSparks(cx, cy, 8, Color.rgb(244, 248, 255), tapped.sizePx * 2.2f, 160f)
             stormView?.visibility = View.VISIBLE
-            vibrateWaveform(longArrayOf(0, 35, 35, 50), intArrayOf(0, 160, 0, 195))
+            vibrateWaveform(longArrayOf(0, 30), intArrayOf(0, 140))
             return
         }
 
@@ -1262,6 +1257,7 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
         private var offsetX = 0f
         private var offsetY = 0f
         private var moved = false
+        private var wasSleepingOnDown = false
         private var velocityTracker: VelocityTracker? = null
 
         override fun onDraw(canvas: Canvas) {
@@ -1280,6 +1276,7 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
                     offsetX = event.rawX - actor.x
                     offsetY = event.rawY - actor.y
                     moved = false
+                    wasSleepingOnDown = actor.sleepingInWebLoop
                     actor.startDrag()
                     vibrateWaveform(longArrayOf(0, 18), intArrayOf(0, 110))
                     return true
@@ -1303,8 +1300,12 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
                     velocityTracker = null
 
                     if (!moved && event.actionMasked == MotionEvent.ACTION_UP) {
-                        actor.releaseDrag(0f, 0f, boundsForTouch(), settings)
-                        handleHeroTap(actor)
+                        // Do NOT call releaseDrag() before handleHeroTap() on Spider-Man pure taps
+                        // (releaseDrag used to teleport him to the top ceiling hang_01 every single tap!).
+                        if (actor.species != PetSpecies.SPIDERMAN) {
+                            actor.releaseDrag(0f, 0f, boundsForTouch(), settings)
+                        }
+                        handleHeroTap(actor, wasSleepingOnDown)
                     } else {
                         actor.releaseDrag(vx, vy, boundsForTouch(), settings)
                         if (actor.isWebSwingHang || actor.webZipActive) {
@@ -1312,6 +1313,7 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
                         }
                         checkProximityFight(actor)
                     }
+                    wasSleepingOnDown = false
                     return true
                 }
             }
