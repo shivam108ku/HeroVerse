@@ -27,8 +27,10 @@ google-services.json
 *.env
 
 # Raw unpacked source sprite packs (optimized WebPs live in app/src/main/assets/sprites/)
+spiderman-big-action-pack/
 spiderman-big-action-pack-84/
 spiderman-big-action-pack-90/
+spiderman-big-action-pack-126/
 thanos-sprites-transparent/
 thor-sprites-transparent/
 thor-vs-thanos-fight-sprites-transparent/
