@@ -1,0 +1,33 @@
+# Gradle & Build outputs
+.gradle/
+.kotlin/
+build/
+app/build/
+*.apk
+*.aab
+*.dex
+*.ap_
+
+# Local environment / IDE files
+local.properties
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Signing keys / secrets
+*.jks
+*.keystore
+google-services.json
+*.env
+
+# Raw unpacked source sprite packs (optimized WebPs live in app/src/main/assets/sprites/)
+spiderman-big-action-pack-84/
+spiderman-big-action-pack-90/
+thanos-sprites-transparent/
+thor-sprites-transparent/
+thor-vs-thanos-fight-sprites-transparent/

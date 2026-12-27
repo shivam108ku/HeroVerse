@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Outer soft gradient shadow glow -->
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="20dp" />
+            <gradient
+                android:angle="0"
+                android:endColor="#552B6CFF"
+                android:startColor="#55E62429" />
+        </shape>
+    </item>
+    <!-- Main red-to-blue vibrant gradient -->
+    <item
+        android:bottom="2dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:top="0dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="19dp" />
+            <gradient
+                android:angle="0"
+                android:endColor="#2B6CFF"
+                android:startColor="#E62429" />
+        </shape>
+    </item>
+    <!-- Glossy top highlight sheen -->
+    <item
+        android:bottom="28dp"
+        android:left="2dp"
+        android:right="2dp"
+        android:top="1dp">
+        <shape android:shape="rectangle">
+            <corners
+                android:bottomLeftRadius="6dp"
+                android:bottomRightRadius="6dp"
+                android:topLeftRadius="18dp"
+                android:topRightRadius="18dp" />
+            <gradient
+                android:angle="270"
+                android:endColor="#05FFFFFF"
+                android:startColor="#48FFFFFF" />
+        </shape>
+    </item>
+</layer-list>

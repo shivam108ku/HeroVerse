@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hero Verse</string>
+    <string name="subtitle">Home screen companions</string>
+    <string name="preview_hint">Drag around or tap to preview</string>
+    <string name="preview_hint_study">Drag to place anywhere · Tap to start timer</string>
+
+    <string name="perm_title">Display over apps</string>
+    <string name="perm_desc">Needed so characters can appear on your home screen and other apps.</string>
+    <string name="perm_grant">Allow</string>
+
+    <string name="section_pets">Choose character</string>
+    <string name="preset_spidey">Spidey</string>
+    <string name="preset_study">Study</string>
+    <string name="preset_charge">Charge view</string>
+    <string name="preset_clash">Thor vs Thanos</string>
+    <string name="preset_all">All</string>
+    <string name="active_count_fmt">%1$d of %2$d</string>
+
+    <string name="btn_start_pets">Show on screen</string>
+    <string name="btn_stop_pets">Hide</string>
+    <string name="btn_trigger_fight">Test fight</string>
+    <string name="btn_focus_timer">Start timer</string>
+    <string name="status_active">On</string>
+    <string name="status_idle">Off</string>
+
+    <string name="more_heroes_title">More heroes coming soon</string>
+    <string name="more_heroes_desc">New characters and poses will be added in upcoming updates.</string>
+
+    <string name="spidey_packs_title">Spidey poses</string>
+    <string name="spidey_packs_hint">Pick which actions play on your screen</string>
+    <string name="toast_keep_one_pack">Keep at least one pose set selected</string>
+
+    <string name="study_card_title">Focus timer</string>
+    <string name="study_card_hint">Stays where you place him with gentle web hammock reading poses.</string>
+    <string name="study_preset_15">15 / 3 min</string>
+    <string name="study_preset_25">25 / 5 min</string>
+    <string name="study_preset_45">45 / 10 min</string>
+
+    <string name="section_behavior">Behavior</string>
+    <string name="section_perf">Battery &amp; feel</string>
+    <string name="label_size">Size</string>
+    <string name="label_speed">Speed</string>
+    <string name="label_rows">Screen rows</string>
+    <string name="label_dock_lift">Bottom spacing</string>
+    <string name="toggle_perch_rows">Walk across icon rows</string>
+    <string name="toggle_proximity">Fight when dragged together</string>
+    <string name="toggle_climb">Climb screen edges</string>
+    <string name="toggle_gravity">Drop &amp; toss physics</string>
+    <string name="toggle_special">Rest &amp; idle animations</string>
+    <string name="toggle_battery_saver">Save battery</string>
+    <string name="toggle_swing">Web swing on release</string>
+    <string name="toggle_shake">Shake for dizzy reaction</string>
+    <string name="toggle_sound">Sound effects</string>
+    <string name="toggle_character_theme">Use character theme</string>
+    <string name="toggle_icon_frames">Themed app icon frames (home screen)</string>
+    <string name="wallpaper_title">Clean minimal wallpaper</string>
+    <string name="wallpaper_desc">Deep slate &amp; subtle crimson-teal minimal wallpaper (no character images inside). Add Hero Verse clock from Widgets.</string>
+    <string name="wallpaper_btn">Apply</string>
+    <string name="toast_wallpaper_ok">Wallpaper updated</string>
+    <string name="toast_wallpaper_fail">Could not update wallpaper</string>
+    <string name="guide_title">Easy setup guide (Crawl behind apps)</string>
+    <string name="guide_steps">1. Display over apps: Tap Allow above → select Hero Verse → switch ON.\n\n2. Crawl behind real app icons: Tap Open Accessibility below → Installed apps → Hero Verse Icon Helper → switch ON.\n\n3. If toggle is greyed out (Android 13–16): Tap Open App Info → top-right ⋮ menu → Allow restricted settings → come back and switch Icon Helper ON.\n\n4. Keep running smoothly: In App Info → Battery → pick Unrestricted. Then go to Home and tap Show on screen!</string>
+    <string name="guide_btn_a11y">Open Accessibility</string>
+    <string name="guide_btn_appinfo">Open App Info</string>
+    <string name="guide_btn_overlay">Overlay Settings</string>
+    <string name="notif_listener_label">Hero Verse Notification Delivery</string>
+    <string name="notif_card_title">Notification delivery</string>
+    <string name="notif_card_desc_off">Allow notification access so Spidey pulls down new notifications on his web.</string>
+    <string name="notif_card_desc_on">Active · Spidey delivers notifications with his 6-stage web animation.</string>
+    <string name="toggle_deliver_notifs">Spidey delivers notifications</string>
+    <string name="toggle_hide_notif_text">Hide notification text (privacy)</string>
+    <string name="btn_try_notif_anim">Try notification animation</string>
+    <string name="toggle_haptic">Vibration feedback</string>
+    <string name="toggle_boot">Start after reboot</string>
+
+    <string name="toast_keep_one">Keep at least one character selected</string>
+    <string name="toast_max_pets">You can show up to 4 characters</string>
+
+    <string name="a11y_icon_label">Hero Verse Icon Helper</string>
+    <string name="a11y_icon_desc">Reads only home screen icon positions so characters can crawl out from behind your installed apps. Does not read text or personal info.</string>
+    <string name="a11y_card_title">Crawl behind app icons</string>
+    <string name="a11y_card_off">Turn on so Spidey can hide and crawl out from behind your installed apps.</string>
+    <string name="a11y_card_on">Active · %1$d icons detected on your home screen.</string>
+    <string name="a11y_card_on_waiting">Active · Go to your home screen to detect icons.</string>
+    <string name="a11y_btn_setup">Turn on</string>
+    <string name="a11y_btn_on">On</string>
+    <string name="icon_banner_short">Turn on Icon Helper in Setup so Spidey crawls from behind real apps</string>
+
+    <string name="tab_home">Home</string>
+    <string name="tab_characters">Characters</string>
+    <string name="tab_settings">Settings</string>
+    <string name="toast_saved">Settings saved</string>
+
+    <string name="onboard_skip">Skip</string>
+    <string name="onboard_next">Next</string>
+    <string name="onboard_start">Start</string>
+    <string name="onboard_1_title">Meet Hero Verse</string>
+    <string name="onboard_1_desc">Small characters that live on your screen. Starts with Spidey at 80% size — switch to Study, Thor, or Thanos anytime.</string>
+    <string name="onboard_2_title">Crawl behind your apps</string>
+    <string name="onboard_2_desc">Turn on the optional Icon Helper to watch Spidey peek and crawl out from behind icons on your home screen.</string>
+    <string name="onboard_3_title">Study &amp; charging views</string>
+    <string name="onboard_3_desc">Park Study Spidey in his web hammock with a calm focus timer, and enjoy a charging animation when you plug in.</string>
+
+    <string name="btn_replay_tour">View intro again</string>
+    <string name="about_line">Hero Verse · Version 1.2</string>
+
+    <string name="notif_channel_name">Hero Verse</string>
+    <string name="notif_channel_desc">Keeps your screen companion running smoothly.</string>
+    <string name="notif_paused">Paused</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_stop">Hide</string>
+    <string name="action_fight">Fight</string>
+    <string name="action_reset">Reset</string>
+    <string name="action_timer">Timer</string>
+    <string name="notif_fighting">Thor vs Thanos fight playing</string>
+    <string name="notif_hint_tap_both">Tap Spidey or Thor + Thanos to interact</string>
+    <string name="notif_study_title">Study Spidey</string>
+    <string name="notif_study_break">Break time · %1$s</string>
+    <string name="notif_study_focus">Focusing · %1$s left</string>
+    <string name="notif_study_idle">Ready · Tap Spidey to start</string>
+</resources>

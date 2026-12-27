@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Subtle outer red-blue ambient glow -->
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="26dp" />
+            <gradient
+                android:angle="135"
+                android:endColor="#402B6CFF"
+                android:startColor="#40E62429" />
+        </shape>
+    </item>
+    <!-- Frosted glass translucent interior -->
+    <item
+        android:bottom="1.2dp"
+        android:left="1.2dp"
+        android:right="1.2dp"
+        android:top="1.2dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="24.8dp" />
+            <solid android:color="#D9101627" />
+        </shape>
+    </item>
+    <!-- Glossy soft white 8% glass tint -->
+    <item
+        android:bottom="1.2dp"
+        android:left="1.2dp"
+        android:right="1.2dp"
+        android:top="1.2dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="24.8dp" />
+            <gradient
+                android:angle="270"
+                android:endColor="#08FFFFFF"
+                android:startColor="#1AFFFFFF" />
+        </shape>
+    </item>
+</layer-list>

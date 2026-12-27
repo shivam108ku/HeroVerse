@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Subtle outer red-blue neon glow -->
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="29dp" />
+            <gradient
+                android:angle="0"
+                android:endColor="#702B6CFF"
+                android:startColor="#70E62429" />
+        </shape>
+    </item>
+    <!-- Glossy vibrant pill gradient -->
+    <item
+        android:bottom="1.5dp"
+        android:left="1.5dp"
+        android:right="1.5dp"
+        android:top="1.5dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="28dp" />
+            <gradient
+                android:angle="0"
+                android:endColor="#1D5EFF"
+                android:centerColor="#A21CAF"
+                android:startColor="#E62429" />
+        </shape>
+    </item>
+    <!-- Glossy top highlight sheen -->
+    <item
+        android:bottom="28dp"
+        android:left="6dp"
+        android:right="6dp"
+        android:top="2dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="24dp" />
+            <gradient
+                android:angle="270"
+                android:endColor="#00FFFFFF"
+                android:startColor="#42FFFFFF" />
+        </shape>
+    </item>
+</layer-list>

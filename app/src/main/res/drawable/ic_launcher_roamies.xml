@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Deep cozy night rounded background -->
+    <path
+        android:fillColor="#1A1728"
+        android:pathData="M0,0h108v108h-108z" />
+    <!-- Subtle warm halo -->
+    <path
+        android:fillColor="#2EFF7A45"
+        android:pathData="M54,18a36,36 0 1,0 0,72a36,36 0 1,0 0,-72z" />
+    <!-- Fox ears -->
+    <path
+        android:fillColor="#FF7A45"
+        android:pathData="M28,48 L33,22 L49,40 Z" />
+    <path
+        android:fillColor="#FF7A45"
+        android:pathData="M80,48 L75,22 L59,40 Z" />
+    <!-- Head -->
+    <path
+        android:fillColor="#FF7A45"
+        android:pathData="M54,34 C33,34 22,47 22,62 C22,78 36,86 54,86 C72,86 86,78 86,62 C86,47 75,34 54,34 Z" />
+    <!-- Cream cheek mask -->
+    <path
+        android:fillColor="#FFF2E2"
+        android:pathData="M54,54 C39,54 28,60 28,69 C28,79 40,86 54,86 C68,86 80,79 80,69 C80,60 69,54 54,54 Z" />
+    <!-- Eyes -->
+    <path
+        android:fillColor="#2B1612"
+        android:pathData="M41,58a4.2,4.2 0 1,0 0,8.4a4.2,4.2 0 1,0 0,-8.4z" />
+    <path
+        android:fillColor="#2B1612"
+        android:pathData="M67,58a4.2,4.2 0 1,0 0,8.4a4.2,4.2 0 1,0 0,-8.4z" />
+    <!-- Sparkles -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M42.5,59.5a1.5,1.5 0 1,0 0,3a1.5,1.5 0 1,0 0,-3z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M68.5,59.5a1.5,1.5 0 1,0 0,3a1.5,1.5 0 1,0 0,-3z" />
+    <!-- Cute smile -->
+    <path
+        android:strokeColor="#2B1612"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M49,70 Q51.5,73.5 54,70 Q56.5,73.5 59,70" />
+</vector>
