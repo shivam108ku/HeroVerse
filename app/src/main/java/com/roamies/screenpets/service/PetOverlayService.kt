@@ -54,6 +54,7 @@ import com.roamies.screenpets.theme.PhoneEvent
 import com.roamies.screenpets.theme.SoundCue
 import com.roamies.screenpets.theme.SoundEffects
 import com.roamies.screenpets.theme.ThemePackRegistry
+import com.roamies.screenpets.theme.ThemeWallpaperHelper
 import com.roamies.screenpets.ui.MainActivity
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -93,6 +94,8 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
     private var frameTick = 0
     private var accumDt = 0f
     private var lastStudyNotifSec = -1
+    private var stoppedByUser = false
+    private var lastIconHintMs = 0L
     private var isDeviceCharging = false
     private var isChargeDemoActive = false
     private var currentBatteryPct = 100
@@ -175,6 +178,7 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
             onFightFinished = { onFightComplete() }
         )
         settings = prefs.loadSettings()
+        SoundEffects.init(this)
         SoundEffects.enabled = settings.soundEnabled
         SpriteLibrary.preloadForSpeciesAsync(this, settings.activeSpecies, settings.enabledSpideyPacks)
 
@@ -236,6 +240,7 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                stoppedByUser = true
                 prefs.isServiceEnabled = false
                 stopSelf()
                 return START_NOT_STICKY
@@ -309,7 +314,9 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
         }
 
         settings = prefs.loadSettings()
+        SoundEffects.init(this)
         SoundEffects.enabled = settings.soundEnabled
+        stoppedByUser = false
         prefs.isServiceEnabled = true
         isPaused = false
         if (settings.shakeReactionEnabled) shakeDetector.start() else shakeDetector.stop()
@@ -330,8 +337,12 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
-        // Keep Spidey alive even when user swipes Hero Verse away from Recents!
-        if (prefs.isServiceEnabled && canDrawOverlays()) {
+        scheduleSelfRestartIfNeeded(350L)
+    }
+
+    private fun scheduleSelfRestartIfNeeded(delayMs: Long) {
+        if (stoppedByUser || !prefs.isServiceEnabled || !canDrawOverlays()) return
+        try {
             val restartIntent = Intent(applicationContext, PetOverlayService::class.java).setAction(ACTION_START)
             val pi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 PendingIntent.getForegroundService(
@@ -345,7 +356,13 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
                 )
             }
             val am = getSystemService(ALARM_SERVICE) as AlarmManager
-            am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + 800L, pi)
+            val triggerAt = SystemClock.elapsedRealtime() + delayMs
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi)
+            } else {
+                am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi)
+            }
+        } catch (_: Exception) {
         }
     }
 
@@ -366,6 +383,7 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
         } catch (_: IllegalArgumentException) {
         }
         isRunning = false
+        scheduleSelfRestartIfNeeded(700L)
         super.onDestroy()
     }
 
@@ -554,8 +572,9 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
             return
         }
         val dm = resources.displayMetrics
-        val stripH = (156f * dm.density).roundToInt()
-        val stripW = (dm.widthPixels * 0.84f).roundToInt()
+        val stripH = (160f * dm.density).roundToInt()
+        val stripW = (dm.widthPixels * 0.86f).roundToInt()
+        val statusBarH = getSystemBarDimen("status_bar_height", 36)
         val params = WindowManager.LayoutParams(
             stripW,
             stripH,
@@ -567,7 +586,7 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = (16f * dm.density).roundToInt()
+            y = (statusBarH + 20f * dm.density).roundToInt()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
@@ -654,6 +673,26 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
         fightDirector.update(dt)
 
         val realIcons = if (IconBoundsRepository.isOnHomeScreen) IconBoundsRepository.icons else emptyList()
+        val webLoopCenter = if (settings.characterThemeEnabled && IconBoundsRepository.isOnHomeScreen &&
+            ThemeWallpaperHelper.hasAppliedWallpaper(this)
+        ) {
+            val fullW: Float
+            val fullH: Float
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val wmBounds = windowManager.currentWindowMetrics.bounds
+                fullW = wmBounds.width().toFloat()
+                fullH = wmBounds.height().toFloat()
+            } else {
+                val realDm = DisplayMetrics()
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay.getRealMetrics(realDm)
+                fullW = realDm.widthPixels.toFloat()
+                fullH = realDm.heightPixels.toFloat()
+            }
+            (fullW * 0.50f) to (fullH * 0.366f)
+        } else {
+            null
+        }
 
         // Privacy-safe lightweight event poll (Spider-Sense notif, app open, incoming call ring, music!)
         val nowMs = System.currentTimeMillis()
@@ -666,7 +705,7 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
                     val spidey = entries.firstOrNull { it.actor.species == PetSpecies.SPIDERMAN && !it.actor.isChargingMode }?.actor
                     if (spidey != null) {
                         spidey.startNotifWebDrop(bounds)
-                        SoundEffects.play(SoundCue.SPIDER_SENSE)
+                        SoundEffects.play(SoundCue.SPIDER_SENSE, isNotification = true)
                         vibrateWaveform(longArrayOf(0, 38), intArrayOf(0, 145))
                         stormView?.visibility = View.VISIBLE
                     } else {
@@ -678,19 +717,13 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
                 firePhoneEventOnHeroes(PhoneEvent.APP_OPENED, 2.0f, SoundCue.POP)
             } else if (audioManager.mode == AudioManager.MODE_RINGTONE) {
                 firePhoneEventOnHeroes(PhoneEvent.INCOMING_CALL, 2.8f, null)
-            } else if (audioManager.isMusicActive) {
-                entries.forEach { e ->
-                    if (e.actor.species == PetSpecies.SPIDERMAN && e.actor.activePhoneEvent == null && !e.actor.isChargingMode) {
-                        e.actor.triggerThemeEvent(PhoneEvent.MUSIC_PLAYING, 3.0f)
-                    }
-                }
             }
         }
 
         if (!fightDirector.isActive) {
             for (entry in entries) {
                 val a = entry.actor
-                a.update(dt, bounds, settings, realIcons)
+                a.update(dt, bounds, settings, realIcons, webLoopCenter)
                 if (a.species == PetSpecies.STUDY_SPIDEY) {
                     if (a.studyPhaseChangedEvent) {
                         vibrateWaveform(longArrayOf(0, 45, 90, 45), intArrayOf(0, 125, 0, 125))
@@ -733,10 +766,8 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
             }
         }
 
-        // Toggle full-screen unclipped storm / web-rope / icon-frame / notification-drop layer cleanly!
-        val showIconFrames = settings.spideyIconFramesEnabled && settings.characterThemeEnabled &&
-            IconBoundsRepository.isOnHomeScreen && IconBoundsRepository.icons.isNotEmpty()
-        val showStorm = storm.isActive() || fightDirector.isActive || hasActiveThorCloud || hasWebRopes || hasChargingVisual || hasNotifDrop || showIconFrames
+        // Toggle full-screen unclipped storm / web-rope / notification-drop layer cleanly!
+        val showStorm = storm.isActive() || fightDirector.isActive || hasActiveThorCloud || hasWebRopes || hasChargingVisual || hasNotifDrop
         stormView?.let { sv ->
             if (showStorm) {
                 if (sv.visibility != View.VISIBLE) sv.visibility = View.VISIBLE
@@ -826,12 +857,31 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
         // then he peeks out and crawls back out! Falls back to cute reaction/combo inside other apps.
         if (tapped.species == PetSpecies.SPIDERMAN) {
             SoundEffects.play(ThemePackRegistry.SPIDERMAN.tapSound)
+            // Touching Spidey during his 20s center web-circle nap wakes him & restarts the full cycle!
+            if (tapped.sleepingInWebLoop) {
+                tapped.wakeFromCenterSleepAndRestart(settings, bounds)
+                storm.spawnSparks(cx, cy, 8, Color.rgb(244, 248, 255), tapped.sizePx * 2.0f, 150f)
+                stormView?.visibility = View.VISIBLE
+                vibrateWaveform(longArrayOf(0, 28), intArrayOf(0, 125))
+                return
+            }
             val realIcons = if (IconBoundsRepository.isOnHomeScreen) IconBoundsRepository.icons else emptyList()
             if (realIcons.isNotEmpty() && tapped.hideBehindNearestIcon(realIcons, bounds)) {
                 storm.spawnSparks(cx, cy, 8, Color.rgb(244, 248, 255), tapped.sizePx * 2.2f, 150f)
                 stormView?.visibility = View.VISIBLE
                 vibrateWaveform(longArrayOf(0, 28), intArrayOf(0, 130))
                 return
+            }
+            if (!IconBoundsRepository.isServiceConnected && IconBoundsRepository.isOnHomeScreen) {
+                val now = System.currentTimeMillis()
+                if (now - lastIconHintMs > 8000L) {
+                    lastIconHintMs = now
+                    android.widget.Toast.makeText(
+                        this,
+                        "Enable 'Hero Verse Icon Helper' in Accessibility to hide behind app icons!",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
             }
             if (Random.nextFloat() < 0.6f) {
                 tapped.triggerThemeEvent(PhoneEvent.TAP_REACTION, 2.2f)
@@ -1110,30 +1160,6 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            // 0. Optional Spidey-themed rounded-square frames around real home-screen app icons (non-touchable!)
-            if (settings.spideyIconFramesEnabled && settings.characterThemeEnabled &&
-                IconBoundsRepository.isOnHomeScreen && IconBoundsRepository.icons.isNotEmpty()
-            ) {
-                val framePaint = glowPaint
-                framePaint.style = Paint.Style.STROKE
-                framePaint.strokeWidth = (2.1f * resources.displayMetrics.density).coerceAtLeast(2.2f)
-                val corner = 16f * resources.displayMetrics.density
-                IconBoundsRepository.icons.forEachIndexed { i, ic ->
-                    // Alternate matte Spider red (#D9262B) & slate-teal (#254354) just like the comic icon pack!
-                    val isRed = i % 2 == 0
-                    framePaint.color = if (isRed) Color.argb(190, 217, 38, 43) else Color.argb(195, 58, 108, 130)
-                    val pad = 2f * resources.displayMetrics.density
-                    dstRect.set(ic.left - pad, ic.top - pad, ic.right + pad, ic.bottom + pad)
-                    canvas.drawRoundRect(dstRect, corner, corner, framePaint)
-                    // Subtle top-right corner cobweb tick accent inside each frame
-                    framePaint.strokeWidth = 1.2f * resources.displayMetrics.density
-                    framePaint.color = Color.argb(95, 255, 255, 255)
-                    canvas.drawArc(dstRect.right - 18f, dstRect.top, dstRect.right, dstRect.top + 18f, 90f, 90f, false, framePaint)
-                    framePaint.strokeWidth = (2.1f * resources.displayMetrics.density).coerceAtLeast(2.2f)
-                }
-                framePaint.style = Paint.Style.FILL
-            }
-
             // 1. Live full-screen translucent web silk ropes + Notification Web-Drop delivery card!
             for (entry in entries) {
                 if (entry.actor.activeWebRopeMode() > 0) {
@@ -1245,7 +1271,7 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
                         handleHeroTap(actor)
                     } else {
                         actor.releaseDrag(vx, vy, boundsForTouch(), settings)
-                        if (actor.isWebSwingHang) {
+                        if (actor.isWebSwingHang || actor.webZipActive) {
                             SoundEffects.play(ThemePackRegistry.SPIDERMAN.releaseSound)
                         }
                         checkProximityFight(actor)

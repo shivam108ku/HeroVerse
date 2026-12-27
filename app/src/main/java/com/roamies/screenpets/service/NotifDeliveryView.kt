@@ -120,11 +120,11 @@ class NotifDeliveryView(
             } else {
                 if (!tingPlayed && elapsedMs >= 10f) {
                     tingPlayed = true
-                    SoundEffects.play(SoundCue.SPIDER_SENSE)
+                    SoundEffects.play(SoundCue.SPIDER_SENSE, isNotification = true)
                 }
                 if (!thwipPlayed && elapsedMs >= 480f) {
                     thwipPlayed = true
-                    SoundEffects.play(SoundCue.WEB_THWIP)
+                    SoundEffects.play(SoundCue.WEB_THWIP, isNotification = true)
                 }
                 // Auto reel back up after ~5 seconds hanging
                 if (elapsedMs >= 6400f) startDismiss()
@@ -138,7 +138,7 @@ class NotifDeliveryView(
         if (!dismissing) {
             dismissing = true
             dismissElapsedMs = 0f
-            SoundEffects.play(SoundCue.WEB_THWIP)
+            SoundEffects.play(SoundCue.WEB_THWIP, isNotification = true)
         }
     }
 
@@ -154,16 +154,16 @@ class NotifDeliveryView(
         pillLeft = (w - pillW) * 0.5f + dragOffsetX
 
         val dismissP = if (dismissing) (dismissElapsedMs / 340f).coerceIn(0f, 1f) else 0f
-        val enterP = (elapsedMs / 250f).coerceIn(0f, 1f)
+        val enterP = (elapsedMs / 120f).coerceIn(0f, 1f)
         val enterEase = 1f - (1f - enterP) * (1f - enterP) * (1f - enterP)
-        val tingleJitter = if (!dismissing && !item.quietCornerOnly && elapsedMs in 60f..620f) {
-            sin(elapsedMs * 0.085f) * 2.1f * d * (1f - elapsedMs / 700f)
+        val tingleJitter = if (!dismissing && !item.quietCornerOnly && elapsedMs in 40f..560f) {
+            sin(elapsedMs * 0.09f) * 1.8f * d * (1f - elapsedMs / 620f)
         } else 0f
-        val targetPillTop = 10f * d + dragOffsetY
+        val targetPillTop = 6f * d + dragOffsetY
         pillTop = if (dismissing) {
             targetPillTop - (pillH + 22f * d) * (dismissP * dismissP)
         } else {
-            (-pillH - 8f * d) + (targetPillTop + pillH + 8f * d) * enterEase
+            (-pillH * 0.35f) + (targetPillTop + pillH * 0.35f) * enterEase
         }
         val pillAlpha = if (dismissing) (1f - dismissP).coerceIn(0f, 1f) else enterEase
 
@@ -267,25 +267,24 @@ class NotifDeliveryView(
         val left = pillLeft + jitterX
         pillRect.set(left, pillTop, left + pillW, pillTop + pillH)
 
-        // Subtle golden Spider-Sense flash halo during initial tingle, cooling to electric blue glow!
-        if (senseIntensity > 0.35f) {
-            fillPaint.color = Color.argb((a * 0.30f * senseIntensity).toInt(), 250, 204, 21)
-            canvas.drawRoundRect(left - 3f * d, pillTop - 3f * d, left + pillW + 3f * d, pillTop + pillH + 3f * d, r + 3f, r + 3f, fillPaint)
+        // Ultra-slim subtle depth shadow (no bulky thick glow box!)
+        fillPaint.color = if (senseIntensity > 0.35f) {
+            Color.argb((a * 0.16f * senseIntensity).toInt(), 250, 204, 21)
         } else {
-            fillPaint.color = Color.argb((a * 0.30f).toInt(), 43, 108, 255)
-            canvas.drawRoundRect(left - 2f * d, pillTop - 2f * d, left + pillW + 2f * d, pillTop + pillH + 2f * d, r + 2f, r + 2f, fillPaint)
+            Color.argb((a * 0.12f).toInt(), 43, 108, 255)
         }
+        canvas.drawRoundRect(left - 1f * d, pillTop - 1f * d, left + pillW + 1f * d, pillTop + pillH + 1f * d, r + 1f, r + 1f, fillPaint)
 
         // Dark glossy glass bar interior
         fillPaint.color = Color.argb((a * 0.94f).toInt(), 11, 17, 32)
         canvas.drawRoundRect(pillRect, r, r, fillPaint)
 
-        // Crisp electric blue border (flashes warm gold edge on initial Spider-Sense tingle!)
-        strokePaint.strokeWidth = 1.7f * d
+        // Razor-thin hairline border (0.85dp instead of bulky 1.7dp!)
+        strokePaint.strokeWidth = 0.85f * d
         strokePaint.color = if (senseIntensity > 0.55f) {
-            Color.argb((a * 0.95f).toInt(), 250, 204, 21)
+            Color.argb((a * 0.78f).toInt(), 250, 204, 21)
         } else {
-            Color.argb((a * 0.90f).toInt(), 56, 189, 248)
+            Color.argb((a * 0.55f).toInt(), 56, 189, 248)
         }
         canvas.drawRoundRect(pillRect, r, r, strokePaint)
 

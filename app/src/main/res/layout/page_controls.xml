@@ -292,6 +292,20 @@
                 android:text="@string/btn_try_notif_anim"
                 android:textColor="@color/text_primary"
                 android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/btn_hide_stock_banners"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_cta_secondary_glass"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:text="@string/btn_hide_stock_banners"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
         </LinearLayout>
 
         <!-- Wallpaper Glass Card -->
@@ -551,16 +565,6 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/toggle_character_theme"
-                android:textColor="@color/text_primary"
-                android:textSize="14sp"
-                app:thumbTint="@color/switch_thumb_tint"
-                app:trackTint="@color/switch_track_tint" />
-
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/switch_icon_frames"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/toggle_icon_frames"
                 android:textColor="@color/text_primary"
                 android:textSize="14sp"
                 app:thumbTint="@color/switch_thumb_tint"

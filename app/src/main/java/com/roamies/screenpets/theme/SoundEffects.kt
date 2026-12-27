@@ -1,7 +1,10 @@
 package com.roamies.screenpets.theme
 
+import android.app.NotificationManager
+import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
 import java.util.concurrent.Executors
 import kotlin.math.PI
@@ -11,17 +14,38 @@ import kotlin.random.Random
 
 /**
  * Reliable zero-asset procedural sound engine (0 KB bundled audio files!).
- * Uses USAGE_GAME (Media stream, plays even when ringer is on Vibrate!), 44.1 kHz,
- * and ensures AudioTrack buffer >= AudioTrack.getMinBufferSize() so short SFX never fail!
+ * Respects phone Silent / Vibrate / DND automatically:
+ *  - Silent mode -> ZERO sound for everything.
+ *  - Vibrate or DND -> notification sounds completely muted (`isNotification = true`).
+ *  - Ring mode -> crisp 44.1 kHz SFX padded cleanly to `AudioTrack.getMinBufferSize()`.
  */
 object SoundEffects {
 
     private val executor = Executors.newSingleThreadExecutor()
     private const val SAMPLE_RATE = 44100
     @Volatile var enabled: Boolean = true
+    @Volatile private var audioManager: AudioManager? = null
+    @Volatile private var notifManager: NotificationManager? = null
 
-    fun play(cue: SoundCue) {
+    fun init(context: Context) {
+        val appCtx = context.applicationContext
+        if (audioManager == null) {
+            audioManager = appCtx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        }
+        if (notifManager == null) {
+            notifManager = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        }
+    }
+
+    fun play(cue: SoundCue, isNotification: Boolean = false) {
         if (!enabled) return
+        val mode = audioManager?.ringerMode
+        if (mode == AudioManager.RINGER_MODE_SILENT) return
+        if (isNotification) {
+            if (mode == AudioManager.RINGER_MODE_VIBRATE) return
+            val filter = notifManager?.currentInterruptionFilter
+            if (filter != null && filter != NotificationManager.INTERRUPTION_FILTER_ALL) return
+        }
         executor.execute {
             var track: AudioTrack? = null
             try {

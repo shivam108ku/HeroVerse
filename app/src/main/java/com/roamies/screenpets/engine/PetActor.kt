@@ -93,6 +93,8 @@ class PetActor(
     private var spideyComboTimer: Float = 0f
     private var lastPacksSignature: String = ""
     private val spideyBag = mutableListOf<Pair<String, Int>>()
+    private var deckBuiltOnce: Boolean = false
+    private var deckCompletedPendingSleep: Boolean = false
     private var currentSettings: PetSettings = PetSettings()
 
     // App-icon row perch & REAL launcher icon interaction tracking
@@ -101,9 +103,21 @@ class PetActor(
     var activeIconRect: RectF? = null
     var hideClipIconRect: RectF? = null
     var isEmergingCrawlFromIcon: Boolean = false
-    private var hidePeekDir: Float = 1f
+    var goingToWebLoop: Boolean = false
+    var sleepingInWebLoop: Boolean = false
+    var webZipActive: Boolean = false
+    var webZipTargetX: Float = 0f
+    var webZipTargetY: Float = 0f
+    var webZipSide: Int = 0 // -1 = left corner/wall, +1 = right corner/wall
+    private var webZipStartX: Float = 0f
+    private var webZipStartY: Float = 0f
+    private var webZipElapsed: Float = 0f
+    private var webZipDuration: Float = 0.72f
+    private var webLoopCenterX: Float = 0f
+    private var webLoopCenterY: Float = 0f
+    private var hidePeekDir: Float = -1f
     private var hideElapsed: Float = 0f
-    private var hideTotalDuration: Float = 4.5f
+    private var hideTotalDuration: Float = 4.6f
     private var crawlDir: Float = 1f
     var flyStartX: Float = startX
     var flyStartY: Float = startY
@@ -120,9 +134,17 @@ class PetActor(
         dtRaw: Float,
         bounds: PlaygroundBounds,
         settings: PetSettings,
-        realIcons: List<RectF> = emptyList()
+        realIcons: List<RectF> = emptyList(),
+        webLoopCenter: Pair<Float, Float>? = null
     ) {
         currentSettings = settings
+        if (webLoopCenter != null) {
+            webLoopCenterX = webLoopCenter.first
+            webLoopCenterY = webLoopCenter.second
+        } else {
+            webLoopCenterX = 0f
+            webLoopCenterY = 0f
+        }
         val dt = dtRaw.coerceIn(0.001f, 0.06f)
         val speedMul = settings.speedPercent / 100f
         animTime += dt * (if (species == PetSpecies.STUDY_SPIDEY) 0.85f else if (state == PetState.SLEEP) 0.7f else speedMul.coerceIn(0.6f, 1.8f))
@@ -148,20 +170,27 @@ class PetActor(
             return
         }
 
-        // Refill Spider-Man shuffle bag whenever user toggles any pack chip!
+        // Refill Spider-Man round-robin showcase deck whenever user toggles any pack chip!
         if (species == PetSpecies.SPIDERMAN) {
             val sig = settings.enabledSpideyPacks.sorted().joinToString(",")
             if (sig != lastPacksSignature) {
                 lastPacksSignature = sig
-                spideyBag.clear()
+                deckCompletedPendingSleep = false
+                refillSpideyBag(settings)
                 if (spideyCategory !in settings.enabledSpideyPacks) {
                     pickFilteredSpideyShowcase(settings)
                 }
             }
         }
 
-        squashX += (1f - squashX) * (dt * 12f).coerceAtMost(1f)
-        squashY += (1f - squashY) * (dt * 12f).coerceAtMost(1f)
+        // Keep hide/peek dead-still & crisp — zero bobbing/dancing while lurking behind an app icon!
+        if (state == PetState.HIDE_BEHIND_ICON && !isEmergingCrawlFromIcon) {
+            squashX = 1f
+            squashY = 1f
+        } else {
+            squashX += (1f - squashX) * (dt * 12f).coerceAtMost(1f)
+            squashY += (1f - squashY) * (dt * 12f).coerceAtMost(1f)
+        }
         if (popHeartTimer > 0f) popHeartTimer = (popHeartTimer - dt).coerceAtLeast(0f)
 
         if (chargeTimer > 0f) {
@@ -338,7 +367,9 @@ class PetActor(
         val gravity = sizePx * 13.5f
 
         // React promptly when the user lands on Home Screen and real app icons appear!
-        val hadNoRealIcons = activeIconRect == null && state != PetState.HIDE_BEHIND_ICON && state != PetState.CRAWL_ON_ICON
+        // NEVER interrupt center web-circle sleep or active flight to web loop!
+        val hadNoRealIcons = activeIconRect == null && state != PetState.HIDE_BEHIND_ICON &&
+            state != PetState.CRAWL_ON_ICON && !sleepingInWebLoop && !goingToWebLoop
         if (hadNoRealIcons && realIcons.isNotEmpty() && !spideyComboActive &&
             state != PetState.DRAGGING && state != PetState.FLYING && state != PetState.FALLING &&
             state != PetState.FLINGING && Random.nextFloat() < 0.14f
@@ -350,6 +381,48 @@ class PetActor(
             PetState.DRAGGING -> Unit
 
             PetState.FLYING -> {
+                if (webZipActive && species == PetSpecies.SPIDERMAN) {
+                    webZipElapsed += dt
+                    val t = (webZipElapsed / webZipDuration).coerceIn(0f, 1f)
+                    if (t < 0.22f) {
+                        // Phase 0: shoot diagonal silk thread out straight to left/right lower corner!
+                        val coil = (t / 0.22f)
+                        x = webZipStartX - webZipSide * sizePx * 0.05f * coil
+                        y = webZipStartY
+                        facing = webZipSide
+                        spideyCategory = "web"
+                        spideyFrame = 2
+                    } else {
+                        // Phase 1: zip swiftly along the web with a natural downward pendulum sag!
+                        val p = ((t - 0.22f) / 0.78f).coerceIn(0f, 1f)
+                        val ease = p * p * (3f - 2f * p)
+                        val sag = sin(p * Math.PI).toFloat() * (sizePx * 0.52f)
+                        val nx = webZipStartX + (webZipTargetX - webZipStartX) * ease
+                        val ny = (webZipStartY + (webZipTargetY - webZipStartY) * ease + sag).coerceIn(bounds.top, maxY)
+                        vx = (nx - x) / dt
+                        vy = (ny - y) / dt
+                        x = nx.coerceIn(bounds.left, maxX)
+                        y = ny
+                        facing = webZipSide
+                        spideyCategory = "web"
+                        spideyFrame = 1
+                        flightTrailTimer -= dt
+                        if (flightTrailTimer <= 0f) {
+                            flightTrailTimer = 0.045f
+                            emitTrailNow = true
+                        }
+                    }
+                    if (t >= 1f) {
+                        webZipActive = false
+                        x = if (webZipSide < 0) bounds.left else maxX
+                        y = webZipTargetY.coerceIn(bounds.top, maxY)
+                        vx = 0f; vy = 0f
+                        squashX = 0.84f; squashY = 1.16f
+                        val wallState = if (webZipSide < 0) PetState.CLIMB_LEFT else PetState.CLIMB_RIGHT
+                        enterState(wallState, 2.8f + Random.nextFloat() * 1.6f)
+                    }
+                    return
+                }
                 flyElapsed += dt
                 val t = (flyElapsed / flyDuration).coerceIn(0f, 1f)
                 val ease = t * t * (3f - 2f * t)
@@ -372,8 +445,22 @@ class PetActor(
                     x = flyTargetX.coerceIn(bounds.left, maxX)
                     y = flyTargetY.coerceIn(bounds.top, maxY)
                     vx = 0f; vy = 0f
-                    squashX = 1.24f; squashY = 0.78f
-                    enterState(PetState.BOUNCE, 0.34f)
+                    if (goingToWebLoop && species == PetSpecies.SPIDERMAN) {
+                        goingToWebLoop = false
+                        sleepingInWebLoop = true
+                        activeIconRect = null
+                        hideClipIconRect = null
+                        isWebSwingHang = false
+                        facing = 1
+                        spideyCategory = "hang"
+                        spideyFrame = 7 // cozy hammock sleep right inside the wallpaper web circle!
+                        squashX = 1.0f; squashY = 1.0f
+                        state = PetState.SLEEP
+                        stateTimer = 20.0f // exact 20s center nap after all selected sprites finish!
+                    } else {
+                        squashX = 1.24f; squashY = 0.78f
+                        enterState(PetState.BOUNCE, 0.34f)
+                    }
                 }
             }
 
@@ -447,35 +534,45 @@ class PetActor(
                     isEmergingCrawlFromIcon = false
                     enterState(PetState.IDLE, 1.0f)
                 } else {
-                    hideClipIconRect = ic
+                    val vis = visualIconRect(ic)
+                    hideClipIconRect = vis
                     hideElapsed += dt
                     val p = (hideElapsed / hideTotalDuration.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                    val centerHiddenX = ic.centerX() - sizePx * 0.5f
-                    facing = if (hidePeekDir > 0f) 1 else -1
+                    val centerHiddenX = vis.centerX() - sizePx * 0.5f
+                    val centerHiddenY = vis.centerY() - sizePx * 0.5f
+                    // peek_sneaky leans LEFT with fingers on right edge when facing = +1
+                    // Flip facing = -1 when leaning out to the RIGHT side of the icon!
+                    facing = if (hidePeekDir < 0f) 1 else -1
+                    val peekTargetX = if (hidePeekDir < 0f) {
+                        (vis.left - sizePx * 0.52f).coerceIn(bounds.left, maxX)
+                    } else {
+                        (vis.right - sizePx * 0.48f).coerceIn(bounds.left, maxX)
+                    }
+                    val peekTargetY = (vis.top - sizePx * 0.28f).coerceIn(bounds.top, maxY)
                     when {
-                        p < 0.22f -> {
-                            // Phase 0: quickly tuck right BEHIND the real app icon!
+                        p < 0.16f -> {
+                            // Phase 0: quickly tuck right BEHIND the rounded icon square!
                             isEmergingCrawlFromIcon = false
-                            val t = (p / 0.22f).coerceIn(0f, 1f)
-                            x += (centerHiddenX - x) * (t * 0.45f + 0.2f).coerceAtMost(1f)
-                            y += ((ic.centerY() - sizePx * 0.52f) - y) * (t * 0.45f + 0.2f).coerceAtMost(1f)
+                            val t = (p / 0.16f).coerceIn(0f, 1f)
+                            x += (centerHiddenX - x) * (t * 0.5f + 0.28f).coerceAtMost(1f)
+                            y += (centerHiddenY - y) * (t * 0.5f + 0.28f).coerceAtMost(1f)
                         }
-                        p < 0.54f -> {
-                            // Phase 1: peek cautiously out from BEHIND the real icon edge (`web_09` gripping fists)
+                        p < 0.72f -> {
+                            // Phase 1: sneaky sideways peek right behind the app icon edge (`peek_sneaky.webp`)!
                             isEmergingCrawlFromIcon = false
-                            val t = ((p - 0.22f) / 0.32f).coerceIn(0f, 1f)
-                            val ease = t * t * (3f - 2f * t)
-                            val peekX = if (hidePeekDir > 0f) ic.right - sizePx * 0.33f else ic.left - sizePx * 0.67f
-                            x = (centerHiddenX + (peekX - centerHiddenX) * ease).coerceIn(bounds.left, maxX)
-                            y = (ic.centerY() - sizePx * 0.52f).coerceIn(bounds.top, maxY)
+                            val t = ((p - 0.16f) / 0.20f).coerceIn(0f, 1f)
+                            val ease = 1f - (1f - t) * (1f - t) * (1f - t)
+                            x = (centerHiddenX + (peekTargetX - centerHiddenX) * ease).coerceIn(bounds.left, maxX)
+                            y = (centerHiddenY + (peekTargetY - centerHiddenY) * ease).coerceIn(bounds.top, maxY)
                         }
                         else -> {
-                            // Phase 2: literally CRAWL OUT from behind the installed app icon (`web_04` legs moving!)
+                            // Phase 2: crawl cleanly OUT from behind the real icon (`wall_04/06/08/10`)!
                             isEmergingCrawlFromIcon = true
-                            val t = ((p - 0.54f) / 0.46f).coerceIn(0f, 1f)
-                            val crawlOutX = if (hidePeekDir > 0f) ic.right + sizePx * 0.14f else ic.left - sizePx * 1.14f
-                            x = (centerHiddenX + (crawlOutX - centerHiddenX) * t).coerceIn(bounds.left, maxX)
-                            y = (ic.bottom - sizePx * 0.96f).coerceIn(bounds.top, maxY)
+                            facing = if (hidePeekDir < 0f) -1 else 1
+                            val t = ((p - 0.72f) / 0.28f).coerceIn(0f, 1f)
+                            val crawlOutX = if (hidePeekDir < 0f) vis.left - sizePx * 1.05f else vis.right + sizePx * 0.08f
+                            x = (peekTargetX + (crawlOutX - peekTargetX) * t).coerceIn(bounds.left, maxX)
+                            y = (vis.top - sizePx * 0.88f).coerceIn(bounds.top, maxY)
                         }
                     }
                     stateTimer -= dt
@@ -495,10 +592,21 @@ class PetActor(
 
             PetState.IDLE, PetState.SIT, PetState.SIT_DANGLE, PetState.SLEEP,
             PetState.WINK, PetState.SPECIAL, PetState.TRIPPING, PetState.DEFEND_COVER -> {
-                y = if (state == PetState.SIT_DANGLE) bounds.top else perchFloorY
+                y = when {
+                    sleepingInWebLoop -> y // stay dead-center inside wallpaper circular web loop!
+                    state == PetState.SIT_DANGLE -> bounds.top
+                    else -> perchFloorY
+                }
                 stateTimer -= dt
                 if (stateTimer <= 0f && !spideyComboActive) {
-                    if (state == PetState.SIT_DANGLE) {
+                    val wokeFromCenter = sleepingInWebLoop
+                    sleepingInWebLoop = false
+                    if (wokeFromCenter && species == PetSpecies.SPIDERMAN) {
+                        refillSpideyBag(settings)
+                        pickFilteredSpideyShowcase(settings)
+                        state = PetState.WINK
+                        stateTimer = 2.0f
+                    } else if (state == PetState.SIT_DANGLE) {
                         if (settings.perchOnAppRows || realIcons.isNotEmpty()) flyToRandomTarget(bounds, rows, realIcons)
                         else enterState(PetState.FALLING, 0f)
                     } else chooseAction(bounds, settings, rows, realIcons)
@@ -566,46 +674,65 @@ class PetActor(
 
     private fun chooseAction(bounds: PlaygroundBounds, settings: PetSettings, rows: List<Float>, realIcons: List<RectF> = emptyList()) {
         hideClipIconRect = null
+        sleepingInWebLoop = false
+        goingToWebLoop = false
 
-        // When REAL launcher app icons are detected on the user's home screen:
-        // strongly prioritize peeking/hiding BEHIND real icons & crawling across them!
-        if (realIcons.isNotEmpty() && Random.nextFloat() < 0.72f) {
-            val pick = realIcons.random()
-            val roll = Random.nextFloat()
-            activeIconRect = pick
-            when {
-                roll < 0.44f -> {
-                    // Peek out and literally CRAWL OUT from BEHIND this real app icon!
-                    hidePeekDir = if (pick.centerX() > bounds.width * 0.5f) -1f else 1f
-                    hideElapsed = 0f
-                    isEmergingCrawlFromIcon = false
-                    hideTotalDuration = 4.2f + Random.nextFloat() * 1.8f
-                    enterState(PetState.HIDE_BEHIND_ICON, hideTotalDuration)
-                }
-                roll < 0.76f -> {
-                    // Crawl right across the top edge of this real app icon!
-                    x = (pick.left - sizePx * 0.1f).coerceIn(bounds.left, (bounds.right - sizePx).coerceAtLeast(bounds.left))
-                    y = (pick.top - sizePx * 0.90f).coerceIn(bounds.top, (bounds.bottom - sizePx).coerceAtLeast(bounds.top))
-                    crawlDir = if (Random.nextBoolean()) 1f else -1f
-                    enterState(PetState.CRAWL_ON_ICON, 3.6f + Random.nextFloat() * 2.4f)
-                }
-                else -> {
-                    flyToIcon(pick, bounds)
-                }
-            }
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val isNight = hour >= settings.sleepStartHour || hour < 6
+
+        // Once ALL selected sprites in the cycle complete -> swing into center web circle & sleep 20s!
+        if (species == PetSpecies.SPIDERMAN && deckCompletedPendingSleep && !isChargingMode) {
+            val maxX = (bounds.right - sizePx).coerceAtLeast(bounds.left)
+            val maxY = (bounds.bottom - sizePx).coerceAtLeast(bounds.top)
+            val cx = if (webLoopCenterX > 0f) webLoopCenterX else bounds.left + bounds.width * 0.50f
+            val cy = if (webLoopCenterY > 0f) webLoopCenterY else bounds.top + bounds.height * 0.366f
+            val tx = (cx - sizePx * 0.50f).coerceIn(bounds.left, maxX)
+            val ty = (cy - sizePx * 0.53f).coerceIn(bounds.top, maxY)
+            activeIconRect = null
+            perchFloorY = ty
+            deckCompletedPendingSleep = false
+            goingToWebLoop = true
+            isWebSwingHang = false
+            flyTo(tx, ty)
             return
         }
 
-        // If Spider-Man has custom packs selected, run Time-of-Day + Web-First idle engine!
+        // When REAL launcher app icons are detected on the user's home screen:
+        // balance sneaky peeking, icon crawling, AND sequential showcase of ALL selected sprite packs!
+        if (realIcons.isNotEmpty()) {
+            val roll = Random.nextFloat()
+            if (roll < 0.44f) {
+                val pick = realIcons.random()
+                val vis = visualIconRect(pick)
+                activeIconRect = pick
+                when {
+                    roll < 0.20f -> {
+                        hidePeekDir = if (vis.left > sizePx * 0.72f) -1f else 1f
+                        hideElapsed = 0f
+                        isEmergingCrawlFromIcon = false
+                        hideTotalDuration = 4.6f
+                        enterState(PetState.HIDE_BEHIND_ICON, hideTotalDuration)
+                    }
+                    roll < 0.34f -> {
+                        x = (vis.left - sizePx * 0.1f).coerceIn(bounds.left, (bounds.right - sizePx).coerceAtLeast(bounds.left))
+                        y = (vis.top - sizePx * 0.88f).coerceIn(bounds.top, (bounds.bottom - sizePx).coerceAtLeast(bounds.top))
+                        crawlDir = if (Random.nextBoolean()) 1f else -1f
+                        enterState(PetState.CRAWL_ON_ICON, 3.0f + Random.nextFloat() * 1.4f)
+                    }
+                    else -> flyToIcon(pick, bounds)
+                }
+                return
+            }
+        }
+
+        // If Spider-Man has custom packs selected, step cleanly through ALL selected sprites one-by-one!
         if (species == PetSpecies.SPIDERMAN && settings.enabledSpideyPacks.isNotEmpty()) {
-            val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-            val isNight = hour >= settings.sleepStartHour || hour < 6
             val isMorning = hour in 6..10
             val roll = Random.nextFloat()
             isWebSwingHang = false
 
-            // Night time (after sleepStartHour, default 10 PM): sleepy -> hammock sleep!
-            if (isNight && roll < 0.72f) {
+            // Night time (after sleepStartHour): cozy sleep!
+            if (isNight && roll < 0.55f) {
                 val pose = ThemePackRegistry.SPIDERMAN.pickPose(PhoneEvent.IDLE_NIGHT)
                 if (pose != null && pose.category in settings.enabledSpideyPacks) {
                     spideyCategory = pose.category
@@ -617,53 +744,55 @@ class PetActor(
                     } else {
                         state = PetState.SLEEP
                     }
-                    stateTimer = 4.5f + Random.nextFloat() * 3.5f
+                    stateTimer = 4.2f
                     return
                 }
             }
-            // Morning (6-10 AM): yawn-stretch / wave-hello!
-            if (isMorning && roll < 0.45f) {
+            if (isMorning && roll < 0.25f) {
                 val pose = ThemePackRegistry.SPIDERMAN.pickPose(PhoneEvent.IDLE_MORNING)
                 if (pose != null && pose.category in settings.enabledSpideyPacks) {
                     spideyCategory = pose.category
                     spideyFrame = pose.frame
                     state = PetState.WINK
-                    stateTimer = 2.8f
+                    stateTimer = 2.4f
                     return
                 }
             }
 
             when {
-                settings.perchOnAppRows && rows.size > 1 && roll < 0.22f -> flyToRandomTarget(bounds, rows, realIcons)
-                roll < 0.36f -> {
-                    activeIconRect = realIcons.randomOrNull()
-                    crawlDir = if (Random.nextBoolean()) 1f else -1f
-                    enterState(PetState.CRAWL_ON_ICON, 2.4f + Random.nextFloat() * 1.8f)
-                }
-                roll < 0.50f -> enterState(if (Random.nextBoolean()) PetState.WALK_LEFT else PetState.WALK_RIGHT, 1.5f + Random.nextFloat() * 2.0f)
-                "hang" in settings.enabledSpideyPacks && roll < 0.66f -> {
-                    activeIconRect = null
-                    currentRowIndex = 0
-                    perchFloorY = rows.firstOrNull() ?: bounds.top
-                    y = bounds.top
-                    isWebSwingHang = true
-                    swingAmpDeg = 12f
-                    enterState(PetState.CLIMB_CEILING, 4.0f + Random.nextFloat() * 2.8f)
-                }
-                roll < 0.90f -> {
-                    pickFilteredSpideyShowcase(settings)
-                    val dur = if (spideyCategory == "daily" && spideyFrame == 5) 3.4f else 2.1f
+                // 52% of actions strictly advance through every selected sprite frame (paari-paari)!
+                roll < 0.52f -> {
+                    if (!pickFilteredSpideyShowcase(settings)) {
+                        chooseAction(bounds, settings, rows, realIcons)
+                        return
+                    }
                     val nextState = when {
-                        spideyCategory == "hang" -> PetState.CLIMB_CEILING
+                        spideyCategory == "hang" -> {
+                            currentRowIndex = 0
+                            y = bounds.top
+                            PetState.CLIMB_CEILING
+                        }
+                        spideyCategory == "web" && spideyFrame == 4 -> PetState.CRAWL_ON_ICON
                         spideyCategory == "emo" && spideyFrame == 6 -> PetState.TRIPPING
                         spideyCategory == "fight" && spideyFrame in listOf(3, 4) -> PetState.DEFEND_COVER
+                        spideyCategory == "daily" && spideyFrame == 5 -> PetState.SLEEP
                         else -> PetState.WINK
                     }
                     state = nextState
-                    stateTimer = dur
+                    stateTimer = if (spideyCategory == "daily" && spideyFrame == 5) 2.8f else 2.0f
                 }
-                roll < 0.95f -> enterState(PetState.TRIPPING, 1.4f)
-                else -> enterState(PetState.SIT, 2.2f + Random.nextFloat() * 2.0f)
+                // Shoot diagonal web to lower-LEFT or lower-RIGHT corner -> stick to wall -> crawl up!
+                settings.allowClimbing && settings.swingOnRelease && roll < 0.70f -> {
+                    val side = if (x + sizePx * 0.5f < bounds.left + bounds.width * 0.5f) 1 else -1
+                    startCornerWebZip(bounds, side)
+                }
+                settings.perchOnAppRows && rows.size > 1 && roll < 0.80f -> flyToRandomTarget(bounds, rows, realIcons)
+                roll < 0.90f -> {
+                    activeIconRect = realIcons.randomOrNull()
+                    crawlDir = if (Random.nextBoolean()) 1f else -1f
+                    enterState(PetState.CRAWL_ON_ICON, 2.4f)
+                }
+                else -> enterState(if (Random.nextBoolean()) PetState.WALK_LEFT else PetState.WALK_RIGHT, 1.8f)
             }
             return
         }
@@ -704,20 +833,61 @@ class PetActor(
         }
     }
 
-    /** Draws every single pose across enabled Spider-Man packs before repeating! */
-    private fun pickFilteredSpideyShowcase(settings: PetSettings) {
-        val enabled = settings.enabledSpideyPacks.ifEmpty { setOf("basic") }
-        if (spideyBag.isEmpty()) {
-            for (cat in enabled) {
-                for (f in 1..12) {
-                    spideyBag.add(cat to f)
-                }
+    private fun refillSpideyBag(settings: PetSettings) {
+        val enabledSorted = settings.enabledSpideyPacks.sorted().ifEmpty { listOf("basic") }
+        spideyBag.clear()
+        for (f in 1..12) {
+            for (cat in enabledSorted) {
+                if (cat == "daily" && f == 2) continue // dance removed permanently
+                spideyBag.add(cat to f)
             }
-            spideyBag.shuffle()
+        }
+        spideyBag.reverse()
+        deckBuiltOnce = true
+    }
+
+    /**
+     * Interleaved round-robin deck across EVERY selected Spider-Man pack:
+     * plays frame 1 of each enabled pack, then frame 2 of each, ..., frame 12 of each
+     * so EVERY single sprite the user selected appears in turn (paari-paari) with zero skips.
+     * When the last frame completes, flags `deckCompletedPendingSleep` so Spidey sleeps 20s in center!
+     */
+    private fun pickFilteredSpideyShowcase(settings: PetSettings): Boolean {
+        if (!deckBuiltOnce) refillSpideyBag(settings)
+        if (spideyBag.isEmpty()) {
+            deckCompletedPendingSleep = true
+            return false
         }
         val next = spideyBag.removeAt(spideyBag.lastIndex)
         spideyCategory = next.first
         spideyFrame = next.second
+        if (spideyBag.isEmpty()) {
+            deckCompletedPendingSleep = true
+        }
+        return true
+    }
+
+    /** Wakes Spidey immediately if user touches/drags him during his 20s center sleep & restarts full cycle! */
+    fun wakeFromCenterSleepAndRestart(settings: PetSettings, bounds: PlaygroundBounds) {
+        sleepingInWebLoop = false
+        goingToWebLoop = false
+        deckCompletedPendingSleep = false
+        refillSpideyBag(settings)
+        pickFilteredSpideyShowcase(settings)
+        squashX = 1.12f; squashY = 0.90f
+        state = PetState.WINK
+        stateTimer = 2.0f
+    }
+
+    /** Extracts the visual rounded-square icon area (excluding the app label text underneath!). */
+    private fun visualIconRect(raw: RectF): RectF {
+        val rawW = raw.width()
+        val rawH = raw.height()
+        val sq = if (rawH > rawW * 1.10f) rawW.coerceAtMost(rawH * 0.72f) else rawH.coerceAtMost(rawW)
+        val side = sq * 0.88f
+        val cx = raw.centerX()
+        val topPad = ((rawH - sq) * 0.08f).coerceAtLeast(0f)
+        return RectF(cx - side * 0.5f, raw.top + topPad, cx + side * 0.5f, raw.top + topPad + side)
     }
 
     private fun assignSpideyPoseForState(next: PetState) {
@@ -725,10 +895,11 @@ class PetActor(
         val enabled = currentSettings.enabledSpideyPacks.ifEmpty { setOf("basic") }
 
         fun pickFrom(candidates: List<Pair<String, Int>>): Pair<String, Int> {
-            val filtered = candidates.filter { it.first in enabled }
+            val filtered = candidates.filter { it.first in enabled && !(it.first == "daily" && it.second == 2) }
             if (filtered.isNotEmpty()) return filtered.random()
             val fallbackCat = enabled.random()
-            return fallbackCat to (1..12).random()
+            val f = (1..12).filter { !(fallbackCat == "daily" && it == 2) }.random()
+            return fallbackCat to f
         }
 
         val chosen = when (next) {
@@ -752,7 +923,10 @@ class PetActor(
             PetState.FLYING -> pickFrom(listOf("web" to 1, "web" to 2, "web" to 5, "web" to 7, "hang" to 4))
             PetState.DEFEND_COVER -> pickFrom(listOf("fight" to 4, "fight" to 3, "web" to 9, "web" to 10, "icon" to 3, "icon" to 4))
             PetState.CRAWL_ON_ICON -> "web" to 4
-            PetState.HIDE_BEHIND_ICON -> "web" to 9
+            PetState.HIDE_BEHIND_ICON -> {
+            isEmergingCrawlFromIcon = false
+            "icon" to 3
+        }
             PetState.TRIPPING -> pickFrom(listOf("emo" to 6, "web" to 11, "fight" to 11, "icon" to 11))
             PetState.WINK -> {
                 pickFilteredSpideyShowcase(currentSettings)
@@ -893,17 +1067,21 @@ class PetActor(
         state = PetState.SIT
     }
 
-    /** Immediately ducks & hides behind the nearest real home-screen app icon, peeks, then crawls out! */
+    /** Immediately ducks & hides behind the nearest real home-screen app icon, peeks sideways like icon_03, then crawls out! */
     fun hideBehindNearestIcon(realIcons: List<RectF>, bounds: PlaygroundBounds): Boolean {
         if (realIcons.isEmpty()) return false
         val cx = x + sizePx * 0.5f
         val cy = y + sizePx * 0.5f
         val nearest = realIcons.minByOrNull { hypot(it.centerX() - cx, it.centerY() - cy) } ?: return false
+        val vis = visualIconRect(nearest)
         activeIconRect = nearest
-        hideClipIconRect = nearest
-        hidePeekDir = if (nearest.centerX() > bounds.width * 0.5f) -1f else 1f
+        hideClipIconRect = vis
+        // Prefer peeking on the LEFT edge (matches natural pose of peek_sneaky.webp), flip RIGHT if near screen edge!
+        hidePeekDir = if (vis.left > sizePx * 0.72f) -1f else 1f
         hideElapsed = 0f
         isEmergingCrawlFromIcon = false
+        goingToWebLoop = false
+        sleepingInWebLoop = false
         isWebSwingHang = false
         spideyComboActive = false
         eventLockTimer = 0f
@@ -932,8 +1110,10 @@ class PetActor(
         state = PetState.CLIMB_CEILING
     }
 
-    /** Triggers a CharacterTheme reaction pose for any phone event (unlock, notification, call, music, shake, screenshot!) */
+    /** Triggers a CharacterTheme reaction pose for any phone event (unlock, notification, call, shake, screenshot!) */
     fun triggerThemeEvent(event: PhoneEvent, duration: Float = 2.6f) {
+        if (event == PhoneEvent.MUSIC_PLAYING) return // dance/music override completely disabled
+        if (state == PetState.HIDE_BEHIND_ICON || sleepingInWebLoop || goingToWebLoop) return
         val theme = ThemePackRegistry.forSpecies(species)
         val pose = theme.pickPose(event) ?: return
         activePhoneEvent = event
@@ -955,8 +1135,43 @@ class PetActor(
         }
     }
 
-    /** 0 = ground/no rope, 1 = single center web rope, 2 = double hammock/jhula ropes */
+    fun webZipProgress(): Float = (webZipElapsed / webZipDuration.coerceAtLeast(0.1f)).coerceIn(0f, 1f)
+
+    /** Shoots a diagonal web to the lower-LEFT (-1) or lower-RIGHT (+1) wall/corner, zips across, sticks & crawls up! */
+    fun startCornerWebZip(bounds: PlaygroundBounds, side: Int) {
+        if (species != PetSpecies.SPIDERMAN) return
+        val maxX = (bounds.right - sizePx).coerceAtLeast(bounds.left)
+        val maxY = (bounds.bottom - sizePx).coerceAtLeast(bounds.top)
+        webZipSide = if (side < 0) -1 else 1
+        webZipStartX = x.coerceIn(bounds.left, maxX)
+        webZipStartY = y.coerceIn(bounds.top, maxY)
+        webZipTargetX = if (webZipSide < 0) bounds.left else maxX
+        // Aim naturally toward lower-to-mid corner so he swings down-and-across and crawls back UP!
+        val lowerMin = (bounds.top + bounds.height * 0.48f).coerceAtMost(maxY)
+        val lowerMax = (bounds.bottom - sizePx * 1.15f).coerceIn(lowerMin, maxY)
+        webZipTargetY = lowerMin + Random.nextFloat() * (lowerMax - lowerMin).coerceAtLeast(1f)
+        webZipElapsed = 0f
+        webZipDuration = 0.70f
+        webZipActive = true
+        isWebSwingHang = false
+        goingToWebLoop = false
+        sleepingInWebLoop = false
+        activeIconRect = null
+        hideClipIconRect = null
+        spideyComboActive = false
+        eventLockTimer = 0f
+        facing = webZipSide
+        spideyCategory = "web"
+        spideyFrame = 2
+        flightTrailTimer = 0f
+        emitTrailNow = true
+        state = PetState.FLYING
+        stateTimer = webZipDuration + 0.1f
+    }
+
+    /** 0 = ground/no rope, 1 = single center web rope, 2 = double hammock/jhula ropes, 3 = diagonal side-corner web zip! */
     fun activeWebRopeMode(): Int {
+        if (webZipActive && species == PetSpecies.SPIDERMAN) return 3
         if (isChargingMode && (species == PetSpecies.SPIDERMAN || species == PetSpecies.STUDY_SPIDEY)) {
             val cyc = (animTime * 0.45f).toInt() % 3
             return when {
@@ -965,10 +1180,10 @@ class PetActor(
                 else -> 1
             }
         }
-        if (species == PetSpecies.SPIDERMAN && (notifDropActive || isWebSwingHang || (spideyCategory == "hang" && spideyFrame in listOf(1, 2, 3, 4, 5, 8, 9, 12)))) {
+        if (species == PetSpecies.SPIDERMAN && !sleepingInWebLoop && (notifDropActive || isWebSwingHang || (spideyCategory == "hang" && spideyFrame in listOf(1, 2, 3, 4, 5, 8, 9, 12)))) {
             return 1
         }
-        if (species == PetSpecies.SPIDERMAN && spideyCategory == "hang" && spideyFrame in listOf(6, 7, 11)) {
+        if (species == PetSpecies.SPIDERMAN && !sleepingInWebLoop && spideyCategory == "hang" && spideyFrame in listOf(6, 7, 11)) {
             return 2
         }
         if (species == PetSpecies.STUDY_SPIDEY) {
@@ -1053,6 +1268,14 @@ class PetActor(
         prevDragX = x; vx = 0f; vy = 0f
         squashX = 0.9f; squashY = 1.12f
         spideyComboActive = false
+        webZipActive = false
+        val wasSleeping = sleepingInWebLoop
+        goingToWebLoop = false
+        sleepingInWebLoop = false
+        if (wasSleeping && species == PetSpecies.SPIDERMAN) {
+            deckCompletedPendingSleep = false
+            refillSpideyBag(currentSettings)
+        }
         enterState(PetState.DRAGGING, 0f)
     }
 
@@ -1073,7 +1296,18 @@ class PetActor(
         if (species == PetSpecies.SPIDERMAN && settings.swingOnRelease &&
             ThemePackRegistry.forSpecies(species).movementStyle == MovementStyle.WEB_AND_CRAWL
         ) {
-            // Shoot a web to the top of the screen & swing smoothly instead of plummeting straight down!
+            // Released/flicked sideways or near lower-left / lower-right edge -> shoot corner web, zip, stick & crawl!
+            val nearLeft = x < bounds.left + bounds.width * 0.24f && y > bounds.top + bounds.height * 0.24f
+            val nearRight = x > bounds.right - sizePx - bounds.width * 0.24f && y > bounds.top + bounds.height * 0.24f
+            if (settings.allowClimbing && (velocityX < -280f || (nearLeft && velocityX <= 120f))) {
+                startCornerWebZip(bounds, -1)
+                return
+            }
+            if (settings.allowClimbing && (velocityX > 280f || (nearRight && velocityX >= -120f))) {
+                startCornerWebZip(bounds, 1)
+                return
+            }
+            // Otherwise shoot a web to the top of the screen & swing like a pendulum!
             val speed = abs(velocityX)
             swingAmpDeg = (8f + (speed / 240f)).coerceIn(8f, 24f)
             isWebSwingHang = true

@@ -63,25 +63,28 @@ class MascotRenderer {
             (isSpidey && isWalking && actor.spideyCategory == "web" && actor.spideyFrame == 4) ||
             (isSpidey && isWalking && actor.spideyCategory == "icon" && actor.spideyFrame == 1)
 
-        val walkSpeed = if (isSpideyRun) 17f else if (isCrawling) 12f else 12f
+        val walkSpeed = if (isSpideyRun) 17f else if (isCrawling) 10.5f else 12f
         val walkPhase = t * walkSpeed
         val stride = if (isWalking || isCrawling) sin(walkPhase) else 0f
-        val liftBob = if (isCrawling) -abs(stride) * s * 0.014f else if (isWalking) -abs(stride) * s * 0.055f else 0f
+        val liftBob = if (isCrawling) -abs(stride) * s * 0.022f else if (isWalking) -abs(stride) * s * 0.055f else 0f
 
         canvas.save()
 
-        // REAL APP-ICON HIDE MASK: clips out the exact screen area occupied by the real launcher icon!
+        // REAL APP-ICON HIDE MASK: clips out ONLY the rounded visual icon square (never the text label!)
         val maskIcon = actor.hideClipIconRect
         if (actor.state == PetState.HIDE_BEHIND_ICON && maskIcon != null) {
             val localLeft = maskIcon.left - actor.x + drawX
             val localTop = maskIcon.top - actor.y + drawY
             val localRight = maskIcon.right - actor.x + drawX
             val localBottom = maskIcon.bottom - actor.y + drawY
+            val rad = (maskIcon.width().coerceAtMost(maskIcon.height())) * 0.24f
+            sensePath.reset()
+            sensePath.addRoundRect(localLeft, localTop, localRight, localBottom, rad, rad, Path.Direction.CW)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                canvas.clipOutRect(localLeft, localTop, localRight, localBottom)
+                canvas.clipOutPath(sensePath)
             } else {
                 @Suppress("DEPRECATION")
-                canvas.clipRect(localLeft, localTop, localRight, localBottom, Region.Op.DIFFERENCE)
+                canvas.clipPath(sensePath, Region.Op.DIFFERENCE)
             }
         }
 
@@ -97,8 +100,16 @@ class MascotRenderer {
         }
 
         val cx = drawX + s * 0.5f
-        val cy = drawY + s * 0.52f + actor.bounceOffsetY() + liftBob
+        val isSneakyLurk = actor.state == PetState.HIDE_BEHIND_ICON && !actor.isEmergingCrawlFromIcon
+        val cy = drawY + s * (if (actor.sleepingInWebLoop) 0.48f else 0.52f) +
+            (if (isSneakyLurk) 0f else actor.bounceOffsetY() + liftBob)
         canvas.translate(cx, cy)
+
+        // Subtle cozy breathing when curled up sleeping inside the wallpaper's web loop!
+        if (actor.sleepingInWebLoop) {
+            val breath = 1.0f + sin(t * 1.9f) * 0.025f
+            canvas.scale(breath, breath)
+        }
 
         // Ground shadow (squishes with step/crawl!)
         if (actor.state in FLOOR_STATES && !(isSpidey && actor.spideyCategory == "icon")) {
@@ -149,7 +160,7 @@ class MascotRenderer {
                 val lean = if (isSpideyRun) 11f else if (isCrawling) 2f else 4.5f
                 canvas.rotate(actor.facing * (lean + stride * 3.0f))
             }
-            PetState.CRAWL_ON_ICON -> canvas.rotate(actor.facing * (stride * 2.2f))
+            PetState.CRAWL_ON_ICON -> canvas.rotate(actor.facing * (stride * 2.5f))
             PetState.CLIMB_CEILING -> if (!spideyPreOriented) canvas.scale(1f, -1f)
             PetState.TRIPPING -> if (!isSpidey) canvas.rotate(actor.facing * 20f, 0f, s * 0.26f)
             else -> Unit
@@ -395,6 +406,33 @@ class MascotRenderer {
         val ropeMode = actor.activeWebRopeMode()
         if (ropeMode == 0) return
         val s = actor.sizePx
+        if (ropeMode == 3) {
+            // Diagonal corner web-zip thread shooting straight from wrist to lower-LEFT/RIGHT screen edge!
+            val hx = actor.x + s * (0.5f + actor.webZipSide * 0.28f)
+            val hy = actor.y + s * 0.36f
+            val ax = if (actor.webZipSide < 0) 0f else canvas.width.toFloat()
+            val ay = actor.webZipTargetY + s * 0.34f
+            val shootP = (actor.webZipProgress() / 0.22f).coerceIn(0f, 1f)
+            val tipX = hx + (ax - hx) * shootP
+            val tipY = hy + (ay - hy) * shootP
+
+            fxPaint.style = Paint.Style.STROKE
+            fxPaint.strokeCap = Paint.Cap.ROUND
+            fxPaint.strokeWidth = (s * 0.048f).coerceAtLeast(3.4f)
+            fxPaint.color = Color.argb(68, 210, 232, 255)
+            canvas.drawLine(hx, hy, tipX, tipY, fxPaint)
+            fxPaint.strokeWidth = (s * 0.021f).coerceAtLeast(1.8f)
+            fxPaint.color = Color.argb(242, 255, 255, 255)
+            canvas.drawLine(hx, hy, tipX, tipY, fxPaint)
+
+            // Tiny web-splat anchor dot once thread hits the left/right screen edge!
+            if (shootP >= 0.96f) {
+                fxPaint.style = Paint.Style.FILL
+                fxPaint.color = Color.argb(210, 245, 250, 255)
+                canvas.drawCircle(ax, ay, (s * 0.055f).coerceAtLeast(4.5f), fxPaint)
+            }
+            return
+        }
         val cx = actor.x + s * 0.5f
         val topAnchorY = actor.y + s * 0.14f
         val swayPx = sin(actor.activePendulumDeg() * Math.PI / 180.0).toFloat() * s * 0.35f
@@ -452,21 +490,21 @@ class MascotRenderer {
         fxPaint.color = Color.argb((alpha * 0.85f).toInt(), 248, 250, 252)
         canvas.drawLine(cx, startY, cardCx, cardTop, fxPaint)
 
-        // Outer neon red-blue glow border
-        dstRect.set(cardCx - cardW * 0.5f - 2f, cardTop - 2f, cardCx + cardW * 0.5f + 2f, cardTop + cardH + 2f)
+        // Razor-thin subtle outer glow border
+        dstRect.set(cardCx - cardW * 0.5f - 1f, cardTop - 1f, cardCx + cardW * 0.5f + 1f, cardTop + cardH + 1f)
         fxPaint.style = Paint.Style.FILL
-        fxPaint.color = Color.argb((alpha * 0.35f).toInt(), 230, 36, 41)
+        fxPaint.color = Color.argb((alpha * 0.14f).toInt(), 230, 36, 41)
         canvas.drawRoundRect(dstRect, cardH * 0.42f, cardH * 0.42f, fxPaint)
 
         // Frosted navy-black notification pill interior
         dstRect.set(cardCx - cardW * 0.5f, cardTop, cardCx + cardW * 0.5f, cardTop + cardH)
-        fxPaint.color = Color.argb((alpha * 0.90f).toInt(), 12, 16, 32)
+        fxPaint.color = Color.argb((alpha * 0.92f).toInt(), 12, 16, 32)
         canvas.drawRoundRect(dstRect, cardH * 0.40f, cardH * 0.40f, fxPaint)
 
-        // Crisp glowing rim stroke
+        // Slim hairline rim stroke
         fxPaint.style = Paint.Style.STROKE
-        fxPaint.strokeWidth = 2.0f
-        fxPaint.color = Color.argb((alpha * 0.85f).toInt(), 43, 108, 255)
+        fxPaint.strokeWidth = 1.0f
+        fxPaint.color = Color.argb((alpha * 0.58f).toInt(), 56, 189, 248)
         canvas.drawRoundRect(dstRect, cardH * 0.40f, cardH * 0.40f, fxPaint)
 
         // Iconic red webbed Spidey mask emblem + yellow Spider-Sense tingle!
@@ -497,17 +535,14 @@ class MascotRenderer {
     }
 
     /**
-     * Athletic 2-frame Spider-Man wall/icon crawl (`crawl_a` ↔ `crawl_b` from rotated climb frames):
-     *   - Uses real alternating hand-over-hand, boot-over-boot crouched silhouettes (zero baby knees!)
-     *   - Adds subtle flat spider forward lunge & elastic stretch so crawling over app icons looks fierce & fluid!
+     * Real back-view Spider-Man climbing/crawling gait (`wall_01..wall_11`):
+     *   - Uses the user's crisp 12-frame black-hoodie climbing sprite sheet directly
+     *   - Clean natural slight reach bob (no distortion or artificial slicing!)
      */
     private fun drawMovieSpiderCrawl(canvas: Canvas, bmp: Bitmap, s: Float, half: Float, stride: Float) {
-        val lungeX = stride * s * 0.028f
-        val stretchX = 1.0f + abs(stride) * 0.032f
-        val crouchY = 1.0f - abs(stride) * 0.032f
+        val reachY = -abs(stride) * s * 0.025f
         canvas.save()
-        canvas.translate(lungeX, s * 0.03f)
-        canvas.scale(stretchX, crouchY, 0f, half * 0.85f)
+        canvas.translate(0f, reachY)
         canvas.drawBitmap(bmp, null, dstRect, bitmapPaint)
         canvas.restore()
     }
@@ -550,9 +585,9 @@ class MascotRenderer {
     private fun selectBitmap(actor: PetActor): Bitmap? {
         val t = actor.animTime
         if (actor.species == PetSpecies.SPIDERMAN) {
-            val useAltCrawl = ((t * 6.5f).toInt() % 2) == 1
-            val crawlBmp = if (useAltCrawl) (SpriteLibrary.spideyCrawlBitmapB ?: SpriteLibrary.spideyCrawlBitmap)
-                           else SpriteLibrary.spideyCrawlBitmap
+            val crawlSeq = intArrayOf(4, 6, 8, 10)
+            val climbSeq = intArrayOf(1, 3, 5, 7, 9, 11)
+            val crawlBmp = SpriteLibrary.getWallFrame(crawlSeq[(t * 5.8f).toInt() % crawlSeq.size])
             if (actor.state == PetState.CRAWL_ON_ICON) {
                 crawlBmp?.let { return it }
             }
@@ -568,7 +603,7 @@ class MascotRenderer {
                 }
                 if (cat == "basic") frame = if ((t * 6.5f).toInt() % 2 == 0) 3 else 4
             } else if (actor.state == PetState.CLIMB_LEFT || actor.state == PetState.CLIMB_RIGHT) {
-                if (cat == "basic") frame = if ((t * 5.2f).toInt() % 2 == 0) 7 else 8
+                SpriteLibrary.getWallFrame(climbSeq[(t * 6.5f).toInt() % climbSeq.size])?.let { return it }
             } else if (actor.state == PetState.CLIMB_CEILING && cat == "hang" && frame in 2..4) {
                 val seq = intArrayOf(2, 3, 4, 3)
                 frame = seq[(t * 3.2f).toInt() % 4]
@@ -670,14 +705,13 @@ class MascotRenderer {
         val topY = drawY + s * 0.16f + bob
 
         when {
-            actor.state == PetState.HIDE_BEHIND_ICON && !actor.isEmergingCrawlFromIcon -> {
-                drawComicWordBadge(canvas, "LURK", drawX + s * 0.5f, drawY + s * 0.13f + bob, s * 0.13f, Color.WHITE, Color.rgb(220, 38, 38))
-            }
+            actor.state == PetState.HIDE_BEHIND_ICON -> Unit // keep sneaky peek super clean over real app icon!
+            actor.sleepingInWebLoop -> Unit // hang_07 already includes crisp built-in ZZZs inside the web circle!
             actor.isChargingMode && actor.batteryPercent >= 95 -> {
                 drawSparkleStar(canvas, drawX + s * 0.18f, drawY + s * 0.20f + bob, s * 0.09f, Color.rgb(250, 204, 21))
                 drawSparkleStar(canvas, drawX + s * 0.82f, drawY + s * 0.26f - bob, s * 0.08f, Color.rgb(254, 240, 138))
             }
-            (cat == "daily" && fr == 5) || (cat == "emo" && fr == 8) || (cat == "hang" && fr == 7) -> {
+            (cat == "daily" && fr == 5) || (cat == "emo" && fr == 8) -> {
                 drawSleepZzz(canvas, topX, drawY + s * 0.20f, s, t)
             }
             cat == "emo" && fr == 1 -> {

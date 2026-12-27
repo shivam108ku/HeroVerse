@@ -90,6 +90,7 @@ class MainActivity : AppCompatActivity() {
         settingsBinding = PageControlsBinding.inflate(inflater)
 
         settings = prefs.loadSettings()
+        SoundEffects.init(this)
         updateGreeting()
 
         setupPager()
@@ -247,9 +248,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         homeBinding.chipPillTheme.setOnClickListener {
-            updateSettings(settings.copy(characterThemeEnabled = !settings.characterThemeEnabled), reloadService = false)
-            applyActiveTheme()
-            syncAllTogglesFromSettings()
+            setCharacterThemeEnabled(!settings.characterThemeEnabled)
         }
 
         // 4 Round frosted-glass quick action buttons
@@ -285,9 +284,7 @@ class MainActivity : AppCompatActivity() {
         // Quick toggles on Home synced with Settings!
         homeBinding.homeSwitchTheme.setOnCheckedChangeListener { _, checked ->
             if (suppressingToggleSync) return@setOnCheckedChangeListener
-            updateSettings(settings.copy(characterThemeEnabled = checked), reloadService = false)
-            applyActiveTheme()
-            syncAllTogglesFromSettings()
+            setCharacterThemeEnabled(checked)
         }
         homeBinding.homeSwitchSwing.setOnCheckedChangeListener { _, checked ->
             if (suppressingToggleSync) return@setOnCheckedChangeListener
@@ -546,6 +543,10 @@ class MainActivity : AppCompatActivity() {
         settingsBinding.btnSetupNotifListener.setOnClickListener {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
+        MotionFx.attachSpringPress(settingsBinding.btnHideStockBanners)
+        settingsBinding.btnHideStockBanners.setOnClickListener {
+            openWhatsAppOrAllNotifSettings()
+        }
         settingsBinding.btnTryNotifAnim.setOnClickListener {
             if (!PetOverlayService.isRunning) {
                 Toast.makeText(this, "Tap Show on screen first!", Toast.LENGTH_SHORT).show()
@@ -629,12 +630,7 @@ class MainActivity : AppCompatActivity() {
         }
         settingsBinding.switchCharacterTheme.setOnCheckedChangeListener { _, checked ->
             if (suppressingToggleSync) return@setOnCheckedChangeListener
-            updateSettings(settings.copy(characterThemeEnabled = checked), reloadService = false)
-            applyActiveTheme()
-            syncAllTogglesFromSettings()
-        }
-        settingsBinding.switchIconFrames.setOnCheckedChangeListener { _, checked ->
-            if (!suppressingToggleSync) updateSettings(settings.copy(spideyIconFramesEnabled = checked))
+            setCharacterThemeEnabled(checked)
         }
         settingsBinding.switchSwing.setOnCheckedChangeListener { _, checked ->
             if (suppressingToggleSync) return@setOnCheckedChangeListener
@@ -684,7 +680,6 @@ class MainActivity : AppCompatActivity() {
         homeBinding.homeSwitchSwing.isChecked = settings.swingOnRelease
         homeBinding.homeSwitchSound.isChecked = settings.soundEnabled
         settingsBinding.switchCharacterTheme.isChecked = settings.characterThemeEnabled
-        settingsBinding.switchIconFrames.isChecked = settings.spideyIconFramesEnabled
         settingsBinding.switchDeliverNotifs.isChecked = settings.spideyDeliversNotifs
         settingsBinding.switchHideNotifText.isChecked = settings.hideNotifText
         settingsBinding.switchSwing.isChecked = settings.swingOnRelease
@@ -720,6 +715,26 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun setCharacterThemeEnabled(enabled: Boolean) {
+        updateSettings(settings.copy(characterThemeEnabled = enabled), reloadService = false)
+        applyActiveTheme()
+        syncAllTogglesFromSettings()
+        if (!enabled) {
+            Thread {
+                val res = ThemeWallpaperHelper.restoreOriginalWallpaper(this)
+                runOnUiThread {
+                    val msg = when (res) {
+                        ThemeWallpaperHelper.RestoreStatus.RESTORED_ORIGINAL -> "Original wallpaper restored!"
+                        ThemeWallpaperHelper.RestoreStatus.CLEARED_DEFAULT -> "Theme off · wallpaper reset to default"
+                        ThemeWallpaperHelper.RestoreStatus.NOT_APPLIED -> "Character theme turned OFF"
+                        ThemeWallpaperHelper.RestoreStatus.NEEDS_MANUAL -> "Theme off · change wallpaper manually in phone settings"
+                    }
+                    Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+                }
+            }.start()
+        }
+    }
+
     private fun applyActiveTheme() {
         val theme = if (settings.characterThemeEnabled) {
             ThemePackRegistry.forActiveSquad(settings.activeSpecies)
@@ -751,6 +766,27 @@ class MainActivity : AppCompatActivity() {
     private fun hasNotificationPermission(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    private fun openWhatsAppOrAllNotifSettings() {
+        val whatsappPkg = "com.whatsapp"
+        val hasWhatsApp = try {
+            packageManager.getPackageInfo(whatsappPkg, 0)
+            true
+        } catch (_: Exception) {
+            false
+        }
+        val intent = if (hasWhatsApp && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, whatsappPkg)
+        } else {
+            Intent(Settings.ACTION_SETTINGS)
+        }
+        try {
+            startActivity(intent)
+            Toast.makeText(this, R.string.toast_hide_stock_hint, Toast.LENGTH_LONG).show()
+        } catch (_: Exception) {
+            startActivity(Intent(Settings.ACTION_SETTINGS))
+        }
+    }
 
     private fun openOverlayPermissionSettings() {
         startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))

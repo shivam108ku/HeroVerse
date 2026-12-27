@@ -71,13 +71,13 @@ object ThemePackRegistry {
     val SPIDERMAN = CharacterTheme(
         species = PetSpecies.SPIDERMAN,
         title = "Spider-Man",
-        bgColor = Color.parseColor("#0A0D18"),       // Deep navy-black night city
-        cardColor = Color.parseColor("#121728"),
-        elevatedColor = Color.parseColor("#1A223B"),
-        strokeColor = Color.parseColor("#2A355C"),
-        primaryColor = Color.parseColor("#E62429"),  // Iconic Spider red
-        secondaryColor = Color.parseColor("#1B3A8F"),// Iconic Spider blue
-        webLineColor = Color.argb(46, 255, 255, 255),
+        bgColor = Color.parseColor("#13234D"),       // Rich royal sapphire dusk (never flat black!)
+        cardColor = Color.parseColor("#1B2852"),
+        elevatedColor = Color.parseColor("#24204D"),
+        strokeColor = Color.parseColor("#3B528C"),
+        primaryColor = Color.parseColor("#EF2B39"),  // Vibrant Spider red
+        secondaryColor = Color.parseColor("#2B6CFF"),// Crisp electric blue
+        webLineColor = Color.argb(66, 236, 245, 255),
         hasCornerWebs = true,
         hasLightningVeins = false,
         movementStyle = MovementStyle.WEB_AND_CRAWL,
@@ -89,17 +89,17 @@ object ThemePackRegistry {
             PhoneEvent.IDLE_MORNING to listOf(PoseRef("daily", 6), PoseRef("daily", 1)),
             PhoneEvent.IDLE_DAY to listOf(
                 PoseRef("web", 4), PoseRef("hang", 11), PoseRef("hang", 10),
-                PoseRef("basic", 5), PoseRef("basic", 6), PoseRef("daily", 2), PoseRef("web", 9)
+                PoseRef("basic", 5), PoseRef("basic", 6), PoseRef("web", 9)
             ),
             PhoneEvent.IDLE_NIGHT to listOf(PoseRef("emo", 8), PoseRef("hang", 7)),
             PhoneEvent.APP_OPENED to listOf(PoseRef("web", 4), PoseRef("icon", 11)),
             PhoneEvent.NOTIFICATION to listOf(PoseRef("emo", 5), PoseRef("hang", 2)),
-            PhoneEvent.INCOMING_CALL to listOf(PoseRef("daily", 2), PoseRef("daily", 10)),
+            PhoneEvent.INCOMING_CALL to listOf(PoseRef("daily", 10), PoseRef("daily", 1)),
             PhoneEvent.CHARGING to listOf(PoseRef("hang", 6), PoseRef("daily", 8)),
             PhoneEvent.CHARGING_FULL to listOf(PoseRef("daily", 11), PoseRef("hang", 12)),
             PhoneEvent.BATTERY_LOW to listOf(PoseRef("emo", 7), PoseRef("emo", 8)),
             PhoneEvent.SCREENSHOT to listOf(PoseRef("daily", 10), PoseRef("daily", 11)),
-            PhoneEvent.MUSIC_PLAYING to listOf(PoseRef("daily", 2), PoseRef("daily", 3)),
+            PhoneEvent.MUSIC_PLAYING to listOf(PoseRef("basic", 5), PoseRef("hang", 11)),
             PhoneEvent.TAP_REACTION to listOf(
                 PoseRef("emo", 1), PoseRef("daily", 12), PoseRef("daily", 3), PoseRef("daily", 1)
             ),
@@ -113,13 +113,13 @@ object ThemePackRegistry {
     val STUDY_SPIDEY = CharacterTheme(
         species = PetSpecies.STUDY_SPIDEY,
         title = "Study Spidey",
-        bgColor = Color.parseColor("#0A1212"),
-        cardColor = Color.parseColor("#111C1B"),
-        elevatedColor = Color.parseColor("#192927"),
-        strokeColor = Color.parseColor("#25403B"),
+        bgColor = Color.parseColor("#0F2D34"),
+        cardColor = Color.parseColor("#153B3E"),
+        elevatedColor = Color.parseColor("#1C4844"),
+        strokeColor = Color.parseColor("#2F6C63"),
         primaryColor = Color.parseColor("#10B981"),
-        secondaryColor = Color.parseColor("#1B3A8F"),
-        webLineColor = Color.argb(36, 236, 253, 245),
+        secondaryColor = Color.parseColor("#2B6CFF"),
+        webLineColor = Color.argb(54, 236, 253, 245),
         hasCornerWebs = true,
         hasLightningVeins = false,
         movementStyle = MovementStyle.CALM_HAMMOCK,
@@ -142,13 +142,13 @@ object ThemePackRegistry {
     val THOR = CharacterTheme(
         species = PetSpecies.THOR,
         title = "Thor",
-        bgColor = Color.parseColor("#090E18"),
-        cardColor = Color.parseColor("#111A2B"),
-        elevatedColor = Color.parseColor("#1A2842"),
-        strokeColor = Color.parseColor("#263D61"),
+        bgColor = Color.parseColor("#12264A"),
+        cardColor = Color.parseColor("#193461"),
+        elevatedColor = Color.parseColor("#214178"),
+        strokeColor = Color.parseColor("#3865A3"),
         primaryColor = Color.parseColor("#38BDF8"),
-        secondaryColor = Color.parseColor("#B91C1C"),
-        webLineColor = Color.argb(38, 125, 211, 252),
+        secondaryColor = Color.parseColor("#DC2626"),
+        webLineColor = Color.argb(58, 186, 230, 253),
         hasCornerWebs = false,
         hasLightningVeins = true,
         movementStyle = MovementStyle.LIGHTNING_FLIGHT,
@@ -161,13 +161,13 @@ object ThemePackRegistry {
     val THANOS = CharacterTheme(
         species = PetSpecies.THANOS,
         title = "Thanos",
-        bgColor = Color.parseColor("#110D18"),
-        cardColor = Color.parseColor("#1B1526"),
-        elevatedColor = Color.parseColor("#281E38"),
-        strokeColor = Color.parseColor("#3C2D54"),
-        primaryColor = Color.parseColor("#E5A93C"),
-        secondaryColor = Color.parseColor("#7C3AED"),
-        webLineColor = Color.argb(35, 229, 169, 60),
+        bgColor = Color.parseColor("#241540"),
+        cardColor = Color.parseColor("#321D54"),
+        elevatedColor = Color.parseColor("#40256A"),
+        strokeColor = Color.parseColor("#5C3A8F"),
+        primaryColor = Color.parseColor("#F5B731"),
+        secondaryColor = Color.parseColor("#8B5CF6"),
+        webLineColor = Color.argb(52, 253, 224, 71),
         hasCornerWebs = false,
         hasLightningVeins = false,
         movementStyle = MovementStyle.HEAVY_STRIDE,

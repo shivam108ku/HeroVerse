@@ -24,6 +24,7 @@ object SpriteLibrary {
     @Volatile private var studyFrames: Array<Bitmap?>? = null
     @Volatile private var chargeFrames: Array<Bitmap?>? = null
     @Volatile private var notifFrames: Array<Bitmap?>? = null
+    @Volatile private var wallFrames: Array<Bitmap?>? = null
     @Volatile var thorCloudBitmap: Bitmap? = null
         private set
     @Volatile var spideyCrawlBitmap: Bitmap? = null
@@ -85,16 +86,18 @@ object SpriteLibrary {
             portraits[PetSpecies.STUDY_SPIDEY] = decodeSafe(assets, "sprites/spiderman/study_jhula_read.webp")
         }
         if (spideyCrawlBitmap == null) {
-            spideyCrawlBitmap = decodeSafe(assets, "sprites/spiderman/crawl_a.webp")
-                ?: decodeSafe(assets, "sprites/spiderman/web_04.webp")
+            spideyCrawlBitmap = decodeSafe(assets, "sprites/spiderman/wall_04.webp")
+                ?: decodeSafe(assets, "sprites/spiderman/crawl_a.webp")
         }
         if (spideyCrawlBitmapB == null) {
-            spideyCrawlBitmapB = decodeSafe(assets, "sprites/spiderman/crawl_b.webp")
-                ?: spideyCrawlBitmap
+            spideyCrawlBitmapB = decodeSafe(assets, "sprites/spiderman/wall_06.webp")
+                ?: decodeSafe(assets, "sprites/spiderman/crawl_b.webp")
         }
         if (spideyPeekBitmap == null) {
-            spideyPeekBitmap = decodeSafe(assets, "sprites/spiderman/web_09.webp")
+            spideyPeekBitmap = decodeSafe(assets, "sprites/spiderman/peek_sneaky.webp")
+                ?: decodeSafe(assets, "sprites/spiderman/web_09.webp")
         }
+        ensureWallSet(assets)
         ensureSpideyCategory(assets, SpideyPack.BASIC.id)
     }
 
@@ -169,6 +172,22 @@ object SpriteLibrary {
     }
 
     @Synchronized
+    private fun ensureWallSet(assets: AssetManager) {
+        if (wallFrames != null) return
+        val arr = arrayOfNulls<Bitmap>(12)
+        for (i in 0 until 12) {
+            arr[i] = decodeSafe(assets, String.format(Locale.US, "sprites/spiderman/wall_%02d.webp", i + 1))
+        }
+        wallFrames = arr
+    }
+
+    fun getWallFrame(frame1Based: Int): Bitmap? {
+        val arr = wallFrames ?: return spideyCrawlBitmap
+        val idx = (frame1Based - 1).coerceIn(0, arr.lastIndex)
+        return arr[idx] ?: spideyCrawlBitmap
+    }
+
+    @Synchronized
     private fun ensureNotifSet(assets: AssetManager) {
         if (notifHangBitmap == null) {
             notifHangBitmap = decodeSafe(assets, "sprites/spiderman/hang_05.webp")
@@ -179,9 +198,17 @@ object SpriteLibrary {
 
     @Synchronized
     private fun ensureSpideyCategory(assets: AssetManager, category: String) {
+        if (category == "wall") {
+            ensureWallSet(assets)
+            return
+        }
         if (spideyCategories.containsKey(category)) return
         val arr = arrayOfNulls<Bitmap>(12)
         for (i in 0 until 12) {
+            if (category == "daily" && i == 1) {
+                arr[i] = null // daily_02 dance removed permanently
+                continue
+            }
             arr[i] = decodeSafe(assets, String.format(Locale.US, "sprites/spiderman/%s_%02d.webp", category, i + 1))
         }
         spideyCategories[category] = arr
@@ -224,6 +251,8 @@ object SpriteLibrary {
     }
 
     fun getSpideyFrame(category: String, frame1Based: Int): Bitmap? {
+        if (category == "wall") return getWallFrame(frame1Based)
+        if (category == "daily" && frame1Based == 2) return getWallFrame(4) ?: portraits[PetSpecies.SPIDERMAN]
         val arr = spideyCategories[category] ?: spideyCategories["basic"] ?: return portraits[PetSpecies.SPIDERMAN]
         val idx = (frame1Based - 1).coerceIn(0, arr.lastIndex)
         return arr[idx] ?: spideyCategories["basic"]?.get(0) ?: portraits[PetSpecies.SPIDERMAN]

@@ -48,8 +48,7 @@ class PetPreferences(context: Context) {
             characterThemeEnabled = prefs.getBoolean(KEY_CHARACTER_THEME, true),
             sleepStartHour = prefs.getInt(KEY_SLEEP_HOUR, 22).coerceIn(18, 23),
             spideyDeliversNotifs = prefs.getBoolean(KEY_DELIVER_NOTIFS, true),
-            hideNotifText = prefs.getBoolean(KEY_HIDE_NOTIF_TEXT, false),
-            spideyIconFramesEnabled = prefs.getBoolean(KEY_ICON_FRAMES, true)
+            hideNotifText = prefs.getBoolean(KEY_HIDE_NOTIF_TEXT, false)
         )
     }
 
@@ -82,7 +81,6 @@ class PetPreferences(context: Context) {
             .putInt(KEY_SLEEP_HOUR, settings.sleepStartHour.coerceIn(18, 23))
             .putBoolean(KEY_DELIVER_NOTIFS, settings.spideyDeliversNotifs)
             .putBoolean(KEY_HIDE_NOTIF_TEXT, settings.hideNotifText)
-            .putBoolean(KEY_ICON_FRAMES, settings.spideyIconFramesEnabled)
             .apply()
     }
 
@@ -98,7 +96,7 @@ class PetPreferences(context: Context) {
         const val MAX_HEROES = 4
         private const val PREFS_NAME = "thunder_clash_prefs_v2"
         private const val KEY_ACTIVE_HEROES = "active_heroes_v5"
-        private const val KEY_SPIDEY_PACKS = "spidey_packs_v1"
+        private const val KEY_SPIDEY_PACKS = "spidey_packs_v2"
         private const val KEY_SIZE = "size_percent_v4"
         private const val KEY_ONBOARDED = "seen_onboarding_v1"
         private const val KEY_SPEED = "speed_percent"
@@ -121,7 +119,6 @@ class PetPreferences(context: Context) {
         private const val KEY_SLEEP_HOUR = "sleep_start_hour"
         private const val KEY_DELIVER_NOTIFS = "spidey_delivers_notifs"
         private const val KEY_HIDE_NOTIF_TEXT = "hide_notif_text"
-        private const val KEY_ICON_FRAMES = "spidey_icon_frames_enabled"
         private const val KEY_SERVICE_ENABLED = "service_enabled"
     }
 }

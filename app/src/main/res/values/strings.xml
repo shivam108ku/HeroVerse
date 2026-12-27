@@ -53,9 +53,8 @@
     <string name="toggle_shake">Shake for dizzy reaction</string>
     <string name="toggle_sound">Sound effects</string>
     <string name="toggle_character_theme">Use character theme</string>
-    <string name="toggle_icon_frames">Themed app icon frames (home screen)</string>
-    <string name="wallpaper_title">Clean minimal wallpaper</string>
-    <string name="wallpaper_desc">Deep slate &amp; subtle crimson-teal minimal wallpaper (no character images inside). Add Hero Verse clock from Widgets.</string>
+    <string name="wallpaper_title">AMOLED Spider-Web wallpaper</string>
+    <string name="wallpaper_desc">Ultra-clean pure black 9:19.5 wallpaper with dewy corner webs, hanging web loop &amp; red/blue edge glow (zero characters). Restores previous wallpaper when theme is OFF.</string>
     <string name="wallpaper_btn">Apply</string>
     <string name="toast_wallpaper_ok">Wallpaper updated</string>
     <string name="toast_wallpaper_fail">Could not update wallpaper</string>
@@ -67,10 +66,12 @@
     <string name="notif_listener_label">Hero Verse Notification Delivery</string>
     <string name="notif_card_title">Notification delivery</string>
     <string name="notif_card_desc_off">Allow notification access so Spidey pulls down new notifications on his web.</string>
-    <string name="notif_card_desc_on">Active · Spidey delivers notifications with his 6-stage web animation.</string>
+    <string name="notif_card_desc_on">Active · Instant Spider-Sense web drop. To hide stock pop-up banners, disable floating notifications per app in System settings.</string>
     <string name="toggle_deliver_notifs">Spidey delivers notifications</string>
     <string name="toggle_hide_notif_text">Hide notification text (privacy)</string>
     <string name="btn_try_notif_anim">Try notification animation</string>
+    <string name="btn_hide_stock_banners">Hide WhatsApp pop-up banner</string>
+    <string name="toast_hide_stock_hint">Turn OFF Floating / Pop-on-screen banners only — keep main Notifications ON!</string>
     <string name="toggle_haptic">Vibration feedback</string>
     <string name="toggle_boot">Start after reboot</string>
 
