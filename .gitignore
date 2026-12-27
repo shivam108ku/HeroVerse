@@ -23,6 +23,8 @@ captures/
 # Signing keys / secrets
 *.jks
 *.keystore
+keystore/
+keystore.properties
 google-services.json
 *.env
 

@@ -1351,15 +1351,15 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
     }
 
     companion object {
-        const val ACTION_START = "com.roamies.screenpets.START"
-        const val ACTION_STOP = "com.roamies.screenpets.STOP"
-        const val ACTION_RELOAD = "com.roamies.screenpets.RELOAD"
-        const val ACTION_TOGGLE_PAUSE = "com.roamies.screenpets.TOGGLE_PAUSE"
-        const val ACTION_TRIGGER_FIGHT = "com.roamies.screenpets.TRIGGER_FIGHT"
-        const val ACTION_STUDY_TOGGLE = "com.roamies.screenpets.STUDY_TOGGLE"
-        const val ACTION_STUDY_RESET = "com.roamies.screenpets.STUDY_RESET"
-        const val ACTION_CHARGE_DEMO = "com.roamies.screenpets.CHARGE_DEMO"
-        const val ACTION_NOTIF_DELIVERY = "com.roamies.screenpets.NOTIF_DELIVERY"
+        const val ACTION_START = "com.shivam.heroverse.START"
+        const val ACTION_STOP = "com.shivam.heroverse.STOP"
+        const val ACTION_RELOAD = "com.shivam.heroverse.RELOAD"
+        const val ACTION_TOGGLE_PAUSE = "com.shivam.heroverse.TOGGLE_PAUSE"
+        const val ACTION_TRIGGER_FIGHT = "com.shivam.heroverse.TRIGGER_FIGHT"
+        const val ACTION_STUDY_TOGGLE = "com.shivam.heroverse.STUDY_TOGGLE"
+        const val ACTION_STUDY_RESET = "com.shivam.heroverse.STUDY_RESET"
+        const val ACTION_CHARGE_DEMO = "com.shivam.heroverse.CHARGE_DEMO"
+        const val ACTION_NOTIF_DELIVERY = "com.shivam.heroverse.NOTIF_DELIVERY"
 
         private const val LEGACY_CHANNEL_ID = "thunder_clash_overlay_channel"
         private const val CHANNEL_ID = "hero_verse_quiet_channel_v2"
