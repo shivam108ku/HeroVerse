@@ -1123,87 +1123,25 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
             this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val pauseIntent = PendingIntent.getService(
-            this, 1, Intent(this, PetOverlayService::class.java).setAction(ACTION_TOGGLE_PAUSE),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        val stopIntent = PendingIntent.getService(
-            this, 2, Intent(this, PetOverlayService::class.java).setAction(ACTION_STOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-
-        if (isStudyOnly()) {
-            val study = entries.first().actor
-            val toggleIntent = PendingIntent.getService(
-                this, 4, Intent(this, PetOverlayService::class.java).setAction(ACTION_STUDY_TOGGLE),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-            )
-            val resetIntent = PendingIntent.getService(
-                this, 5, Intent(this, PetOverlayService::class.java).setAction(ACTION_STUDY_RESET),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-            )
-            val timeStr = study.formatStudyTime()
-            val body = when {
-                isPaused -> getString(R.string.notif_paused)
-                study.studyIsBreak -> getString(R.string.notif_study_break, timeStr)
-                study.studyTimerRunning -> getString(R.string.notif_study_focus, timeStr)
-                else -> getString(R.string.notif_study_idle)
-            }
-            return NotificationCompat.Builder(this, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_pet_notif)
-                .setContentTitle(getString(R.string.notif_study_title))
-                .setContentText(body)
-                .setContentIntent(openIntent)
-                .setOngoing(true)
-                .setSilent(true)
-                .setOnlyAlertOnce(true)
-                .setShowWhen(false)
-                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_DEFERRED)
-                .setPriority(NotificationCompat.PRIORITY_MIN)
-                .setVisibility(NotificationCompat.VISIBILITY_SECRET)
-                .addAction(0, if (study.studyTimerRunning) getString(R.string.action_pause) else getString(R.string.action_timer), toggleIntent)
-                .addAction(0, getString(R.string.action_reset), resetIntent)
-                .addAction(0, getString(R.string.action_stop), stopIntent)
-                .build()
-        }
-
-        val fightIntent = PendingIntent.getService(
-            this, 3, Intent(this, PetOverlayService::class.java).setAction(ACTION_TRIGGER_FIGHT),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-
-        val subtitle = when {
-            isPaused -> getString(R.string.notif_paused)
-            fightDirector.isActive -> getString(R.string.notif_fighting)
-            else -> getString(R.string.notif_hint_tap_both)
-        }
-
+        // Ultra-quiet minimal foreground service notification (completely hidden by Android 13+
+        // since POST_NOTIFICATIONS is NOT declared; compact single line on Android 8-12 with no action clutter).
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_pet_notif)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText(subtitle)
             .setContentIntent(openIntent)
             .setOngoing(true)
             .setSilent(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
+            .setLocalOnly(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_DEFERRED)
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setVisibility(NotificationCompat.VISIBILITY_SECRET)
-            .addAction(0, getString(R.string.action_fight), fightIntent)
-            .addAction(0, if (isPaused) getString(R.string.action_resume) else getString(R.string.action_pause), pauseIntent)
-            .addAction(0, getString(R.string.action_stop), stopIntent)
             .build()
     }
 
-    private var lastNotifSignature: String = ""
-
     private fun updateNotification() {
-        val sig = "$isPaused|${fightDirector.isActive}|${isStudyOnly()}|${entries.firstOrNull()?.actor?.studyTimerRunning}|${entries.firstOrNull()?.actor?.studyRemainingSec?.toInt() ?: 0}"
-        if (sig == lastNotifSignature) return
-        lastNotifSignature = sig
-        val mgr = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        mgr.notify(NOTIFICATION_ID, buildNotification())
+        // Nothing dynamic to post — keeps notification shade 100% quiet!
     }
 
     private data class PetWindowEntry(

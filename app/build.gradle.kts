@@ -20,9 +20,12 @@ android {
         applicationId = "com.shivam.heroverse"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.2.0"
-        resourceConfigurations += listOf("en")
+        versionCode = 2
+        versionName = "1.2.1"
+    }
+
+    androidResources {
+        localeFilters += listOf("en")
     }
 
     signingConfigs {
