@@ -120,18 +120,6 @@ class PetPreviewView @JvmOverloads constructor(
         invalidate()
     }
 
-    fun toggleChargePreview(): Boolean {
-        var nowOn = false
-        actors.filter { it.species == PetSpecies.SPIDERMAN || it.species == PetSpecies.STUDY_SPIDEY }.forEach {
-            it.isChargingMode = !it.isChargingMode
-            it.batteryPercent = 76
-            nowOn = it.isChargingMode
-        }
-        vibrateWaveform(longArrayOf(0, 35, 50, 35), intArrayOf(0, 120, 0, 150))
-        invalidate()
-        return nowOn
-    }
-
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         rebuildActors()

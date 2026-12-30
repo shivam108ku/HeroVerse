@@ -237,7 +237,7 @@
                     android:layout_height="54dp"
                     android:background="@drawable/bg_icon_circle"
                     android:clickable="true"
-                    android:contentDescription="Feed"
+                    android:contentDescription="Spidey"
                     android:focusable="true"
                     android:padding="15dp"
                     android:src="@drawable/ic_act_feed"
@@ -248,7 +248,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:fontFamily="sans-serif-medium"
-                    android:text="Charge"
+                    android:text="Spidey"
                     android:textColor="@color/text_secondary"
                     android:textSize="11sp" />
             </LinearLayout>

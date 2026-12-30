@@ -254,11 +254,13 @@ class MainActivity : AppCompatActivity() {
         // 4 Round frosted-glass quick action buttons
         homeBinding.btnActFeed.setOnClickListener {
             highlightActionCircle(homeBinding.btnActFeed)
-            if (PetSpecies.SPIDERMAN !in settings.activeSpecies && PetSpecies.STUDY_SPIDEY !in settings.activeSpecies) {
+            if (PetSpecies.SPIDERMAN !in settings.activeSpecies) {
                 applyPreset(listOf(PetSpecies.SPIDERMAN))
             }
-            SoundEffects.play(ThemePackRegistry.forActiveSquad(settings.activeSpecies).tapSound)
-            triggerChargeView()
+            SoundEffects.play(ThemePackRegistry.SPIDERMAN.tapSound)
+            if (!PetOverlayService.isRunning) {
+                homeBinding.petPreview.invalidate()
+            }
         }
         homeBinding.btnActPlay.setOnClickListener {
             highlightActionCircle(homeBinding.btnActPlay)
@@ -304,14 +306,6 @@ class MainActivity : AppCompatActivity() {
         listOf(homeBinding.btnActFeed, homeBinding.btnActPlay, homeBinding.btnActSleep, homeBinding.btnActGift).forEach { v ->
             v.setBackgroundResource(if (v === selected) R.drawable.bg_icon_circle_active else R.drawable.bg_icon_circle)
         }
-    }
-
-    private fun triggerChargeView() {
-        if (PetSpecies.SPIDERMAN !in settings.activeSpecies && PetSpecies.STUDY_SPIDEY !in settings.activeSpecies) {
-            applyPreset(listOf(PetSpecies.SPIDERMAN))
-        }
-        if (PetOverlayService.isRunning) PetOverlayService.toggleChargeDemo(this)
-        else homeBinding.petPreview.toggleChargePreview()
     }
 
     private fun setupCharactersScreen() {

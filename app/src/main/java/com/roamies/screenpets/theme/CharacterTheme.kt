@@ -27,9 +27,6 @@ enum class PhoneEvent {
     APP_OPENED,
     NOTIFICATION,
     INCOMING_CALL,
-    CHARGING,
-    CHARGING_FULL,
-    BATTERY_LOW,
     SCREENSHOT,
     MUSIC_PLAYING,
     TAP_REACTION,
@@ -95,9 +92,6 @@ object ThemePackRegistry {
             PhoneEvent.APP_OPENED to listOf(PoseRef("web", 4), PoseRef("icon", 11)),
             PhoneEvent.NOTIFICATION to listOf(PoseRef("emo", 5), PoseRef("hang", 2)),
             PhoneEvent.INCOMING_CALL to listOf(PoseRef("daily", 10), PoseRef("daily", 1)),
-            PhoneEvent.CHARGING to listOf(PoseRef("hang", 6), PoseRef("daily", 8)),
-            PhoneEvent.CHARGING_FULL to listOf(PoseRef("daily", 11), PoseRef("hang", 12)),
-            PhoneEvent.BATTERY_LOW to listOf(PoseRef("emo", 7), PoseRef("emo", 8)),
             PhoneEvent.SCREENSHOT to listOf(PoseRef("daily", 10), PoseRef("daily", 11)),
             PhoneEvent.MUSIC_PLAYING to listOf(PoseRef("basic", 5), PoseRef("hang", 11)),
             PhoneEvent.TAP_REACTION to listOf(
@@ -131,9 +125,6 @@ object ThemePackRegistry {
             PhoneEvent.IDLE_MORNING to listOf(PoseRef("study", 10), PoseRef("study", 1)),
             PhoneEvent.IDLE_DAY to listOf(PoseRef("study", 1), PoseRef("study", 2), PoseRef("study", 3), PoseRef("study", 7)),
             PhoneEvent.IDLE_NIGHT to listOf(PoseRef("study", 12)),
-            PhoneEvent.CHARGING to listOf(PoseRef("hang", 6), PoseRef("daily", 8)),
-            PhoneEvent.CHARGING_FULL to listOf(PoseRef("daily", 11), PoseRef("hang", 12)),
-            PhoneEvent.BATTERY_LOW to listOf(PoseRef("emo", 7)),
             PhoneEvent.TAP_REACTION to listOf(PoseRef("study", 11)),
             PhoneEvent.SHAKE_PHONE to listOf(PoseRef("study", 7))
         )

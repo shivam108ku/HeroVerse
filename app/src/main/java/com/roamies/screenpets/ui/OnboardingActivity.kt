@@ -51,7 +51,7 @@ class OnboardingActivity : AppCompatActivity() {
             assetPath = "sprites/spiderman/web_04.webp"
         ),
         Slide(
-            badge = "Study & charging",
+            badge = "Study focus mode",
             titleRes = R.string.onboard_3_title,
             descRes = R.string.onboard_3_desc,
             assetPath = "sprites/spiderman/study_jhula_read.webp"

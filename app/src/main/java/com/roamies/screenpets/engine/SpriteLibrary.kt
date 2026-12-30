@@ -22,7 +22,6 @@ object SpriteLibrary {
     private val spideyCategories = mutableMapOf<String, Array<Bitmap?>>()
     @Volatile private var fightFrames: Array<Bitmap?>? = null
     @Volatile private var studyFrames: Array<Bitmap?>? = null
-    @Volatile private var chargeFrames: Array<Bitmap?>? = null
     @Volatile private var notifFrames: Array<Bitmap?>? = null
     @Volatile private var wallFrames: Array<Bitmap?>? = null
     @Volatile private var shyFrames: Array<Bitmap?>? = null
@@ -50,16 +49,6 @@ object SpriteLibrary {
         "sprites/spiderman/daily_06.webp",
         "sprites/spiderman/daily_11.webp",
         "sprites/spiderman/hang_07.webp"
-    )
-
-    private val CHARGE_FRAME_PATHS = arrayOf(
-        "sprites/spiderman/hang_01.webp",
-        "sprites/spiderman/hang_02.webp",
-        "sprites/spiderman/hang_03.webp",
-        "sprites/spiderman/hang_04.webp",
-        "sprites/spiderman/hang_06.webp",
-        "sprites/spiderman/hang_07.webp",
-        "sprites/spiderman/hang_12.webp"
     )
 
     private val NOTIF_FRAME_PATHS = arrayOf(
@@ -121,11 +110,9 @@ object SpriteLibrary {
             }
             if (PetSpecies.STUDY_SPIDEY in speciesList) {
                 ensureStudySet(assets)
-                ensureChargeSet(assets)
             }
             if (PetSpecies.SPIDERMAN in speciesList) {
                 for (p in spideyPacks) ensureSpideyCategory(assets, p)
-                ensureChargeSet(assets)
                 ensureNotifSet(assets)
             }
         }
@@ -159,12 +146,6 @@ object SpriteLibrary {
     private fun ensureStudySet(assets: AssetManager) {
         if (studyFrames != null) return
         studyFrames = Array(STUDY_FRAME_PATHS.size) { idx -> decodeSafe(assets, STUDY_FRAME_PATHS[idx]) }
-    }
-
-    @Synchronized
-    private fun ensureChargeSet(assets: AssetManager) {
-        if (chargeFrames != null) return
-        chargeFrames = Array(CHARGE_FRAME_PATHS.size) { idx -> decodeSafe(assets, CHARGE_FRAME_PATHS[idx]) }
     }
 
     @Synchronized
@@ -256,12 +237,6 @@ object SpriteLibrary {
         val arr = studyFrames ?: return portraits[PetSpecies.STUDY_SPIDEY]
         val idx = (frame1Based - 1).coerceIn(0, arr.lastIndex)
         return arr[idx] ?: portraits[PetSpecies.STUDY_SPIDEY]
-    }
-
-    fun getChargeFrame(frame1Based: Int): Bitmap? {
-        val arr = chargeFrames ?: return portraits[PetSpecies.SPIDERMAN]
-        val idx = (frame1Based - 1).coerceIn(0, arr.lastIndex)
-        return arr[idx] ?: arr[0]
     }
 
     fun getNotifFrame(frame1Based: Int): Bitmap? {

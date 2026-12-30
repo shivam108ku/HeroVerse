@@ -63,10 +63,6 @@ class PetActor(
     var studyPhaseChangedEvent: Boolean = false
     var isStudyThumbnail: Boolean = false
 
-    // Live phone charging animation state (shared for Spidey & Study Spidey!)
-    var isChargingMode: Boolean = false
-    var batteryPercent: Int = 100
-
     // Spider-Man pendulum web-swing state (release shoots a web to the top & swings!)
     var isWebSwingHang: Boolean = false
     private var swingAmpDeg: Float = 0f
@@ -150,19 +146,6 @@ class PetActor(
         val speedMul = settings.speedPercent / 100f
         animTime += dt * (if (species == PetSpecies.STUDY_SPIDEY) 0.85f else if (state == PetState.SLEEP) 0.7f else speedMul.coerceIn(0.6f, 1.8f))
         emitTrailNow = false
-
-        // Charging animation takes smooth center stage on Spider-Man / Study Spidey!
-        if (isChargingMode && (species == PetSpecies.SPIDERMAN || species == PetSpecies.STUDY_SPIDEY)) {
-            squashX += (1f - squashX) * (dt * 10f).coerceAtMost(1f)
-            squashY += (1f - squashY) * (dt * 10f).coerceAtMost(1f)
-            val maxX = (bounds.right - sizePx).coerceAtLeast(bounds.left)
-            val maxY = (bounds.bottom - sizePx).coerceAtLeast(bounds.top)
-            x = x.coerceIn(bounds.left, maxX)
-            y = y.coerceIn(bounds.top, maxY)
-            facing = 1
-            state = PetState.SIT
-            return
-        }
 
         // Dedicated ultra-calm Education Focus mode for Study Spidey:
         // Zero wild roaming, zero tilt-gravity sliding, stays right where you park him!
@@ -705,7 +688,7 @@ class PetActor(
         val isNight = hour >= settings.sleepStartHour || hour < 6
 
         // After every single sprite/action completes -> rest 10s inside center web circle!
-        if (species == PetSpecies.SPIDERMAN && deckCompletedPendingSleep && !isChargingMode) {
+        if (species == PetSpecies.SPIDERMAN && deckCompletedPendingSleep) {
             val maxX = (bounds.right - sizePx).coerceAtLeast(bounds.left)
             val maxY = (bounds.bottom - sizePx).coerceAtLeast(bounds.top)
             val cx = if (webLoopCenterX > 0f) webLoopCenterX else bounds.left + bounds.width * 0.50f
@@ -1151,7 +1134,7 @@ class PetActor(
 
     /** Triggers the signature Notification Web-Drop delivery animation from top of screen! */
     fun startNotifWebDrop(bounds: PlaygroundBounds) {
-        if (species != PetSpecies.SPIDERMAN || isChargingMode) return
+        if (species != PetSpecies.SPIDERMAN) return
         notifDropActive = true
         notifDropElapsed = 0f
         eventLockTimer = 0f
@@ -1231,14 +1214,6 @@ class PetActor(
     /** 0 = ground/no rope, 1 = single center web rope, 2 = double hammock/jhula ropes, 3 = diagonal side-corner web zip! */
     fun activeWebRopeMode(): Int {
         if (webZipActive && species == PetSpecies.SPIDERMAN) return 3
-        if (isChargingMode && (species == PetSpecies.SPIDERMAN || species == PetSpecies.STUDY_SPIDEY)) {
-            val cyc = (animTime * 0.45f).toInt() % 3
-            return when {
-                batteryPercent >= 95 -> if (cyc == 0) 1 else 2
-                cyc == 1 -> 2
-                else -> 1
-            }
-        }
         if (species == PetSpecies.SPIDERMAN && !sleepingInWebLoop && (notifDropActive || isWebSwingHang || (spideyCategory == "hang" && spideyFrame in listOf(1, 2, 3, 4, 5, 8, 9, 12)))) {
             return 1
         }
@@ -1256,11 +1231,8 @@ class PetActor(
         return 0
     }
 
-    /** Smooth gentle pendulum angle (degrees) for web jhula reading & charging swing */
+    /** Smooth gentle pendulum angle (degrees) for web jhula reading & web swing */
     fun activePendulumDeg(): Float {
-        if (isChargingMode && (species == PetSpecies.SPIDERMAN || species == PetSpecies.STUDY_SPIDEY)) {
-            return sin(animTime * 2.1f) * 8.0f
-        }
         if (isWebSwingHang && species == PetSpecies.SPIDERMAN) {
             return sin(animTime * 2.6f) * swingAmpDeg.coerceAtLeast(3.5f)
         }

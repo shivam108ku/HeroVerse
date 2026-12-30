@@ -44,11 +44,6 @@ class MascotRenderer {
         val t = actor.animTime
         val sp = actor.species
 
-        if (actor.isChargingMode && (sp == PetSpecies.SPIDERMAN || sp == PetSpecies.STUDY_SPIDEY)) {
-            drawChargingSpidey(canvas, actor, drawX, drawY)
-            return
-        }
-
         if (sp == PetSpecies.STUDY_SPIDEY) {
             drawStudySpidey(canvas, actor, drawX, drawY)
             return
@@ -309,98 +304,8 @@ class MascotRenderer {
     }
 
     /**
-     * Premium GIF-style animated Phone Charging Spidey:
-     *  - NO ugly outer circle!
-     *  - Smoothly loops web-swing pendulum (hang_02 -> hang_03 -> hang_04 -> hang_03),
-     *    web hammock recharge (hang_06), and heart-eyes / cozy nap near 100%!
-     *  - Rising emerald/cyan/gold energy bubbles + sleek live animated battery pill (`⚡ 74%` / `⚡ FULL`)
-     */
-    private fun drawChargingSpidey(canvas: Canvas, actor: PetActor, drawX: Float, drawY: Float) {
-        val s = actor.sizePx
-        val t = actor.animTime
-        val pct = actor.batteryPercent.coerceIn(0, 100)
-        val isFull = pct >= 98
-        val accent = when {
-            isFull -> Color.rgb(56, 189, 248)  // crisp electric sky-cyan at FULL!
-            pct >= 75 -> Color.rgb(251, 191, 36) // warm golden surge
-            else -> Color.rgb(52, 211, 153)      // vibrant emerald charge
-        }
-
-        val cx = drawX + s * 0.5f
-        val cy = drawY + s * 0.43f + sin(t * 2.4f) * s * 0.018f
-        val swayDeg = actor.activePendulumDeg()
-
-        // Smooth multi-frame GIF-like cycle: hammock juice / web swing / thumbs-up & heart-eyes at 100%!
-        val phase = (t * 0.42f).toInt() % 3
-        val bmp = when {
-            pct >= 95 -> if (phase == 0) SpriteLibrary.getChargeFrame(7) // heart-eyes
-                         else if (phase == 1) SpriteLibrary.getSpideyFrame("daily", 11) // thumbs-up!
-                         else SpriteLibrary.getChargeFrame(6) // hammock nap
-            phase == 1 -> SpriteLibrary.getSpideyFrame("daily", 8) // drinking juice while charging!
-            phase == 2 -> SpriteLibrary.getChargeFrame(5) // relaxing in web hammock
-            else -> {
-                val swingSeq = intArrayOf(2, 3, 4, 3)
-                SpriteLibrary.getChargeFrame(swingSeq[(t * 2.4f).toInt() % 4])
-            }
-        }
-
-        // Subtle rising energy orbs (no heavy circle!)
-        fxPaint.style = Paint.Style.FILL
-        for (i in 0..3) {
-            val ph = (t * 0.65f + i * 0.25f) % 1f
-            val bx = cx + sin(ph * Math.PI * 2 + i * 1.7).toFloat() * s * 0.30f
-            val by = drawY + s * 0.72f - ph * s * 0.62f
-            val ba = (sin(ph * Math.PI) * 210).toInt().coerceIn(0, 210)
-            fxPaint.color = Color.argb(ba, Color.red(accent), Color.green(accent), Color.blue(accent))
-            canvas.drawCircle(bx, by, (s * (0.022f + (i % 2) * 0.01f)).coerceAtLeast(1.8f), fxPaint)
-        }
-
-        canvas.save()
-        canvas.translate(cx, cy)
-        canvas.rotate(swayDeg, 0f, -s * 0.44f)
-        canvas.scale(actor.squashX, actor.squashY)
-        if (bmp != null) {
-            val half = s * 0.45f
-            dstRect.set(-half, -half, half, half)
-            canvas.drawBitmap(bmp, null, dstRect, bitmapPaint)
-        }
-        canvas.restore()
-
-        // Sleek compact animated Battery % pill tucked cleanly beneath Spidey!
-        val pillW = s * 0.80f
-        val pillH = (s * 0.21f).coerceAtLeast(20f)
-        val pillTop = (drawY + s - pillH - 2f).coerceAtLeast(drawY + s * 0.74f)
-        val pillLeft = cx - pillW * 0.5f
-        dstRect.set(pillLeft, pillTop, pillLeft + pillW, pillTop + pillH)
-
-        fxPaint.style = Paint.Style.FILL
-        fxPaint.color = Color.argb(226, 8, 16, 28)
-        canvas.drawRoundRect(dstRect, pillH * 0.5f, pillH * 0.5f, fxPaint)
-
-        // Animated liquid charge bar inside the pill!
-        val pad = 2.5f
-        val maxFillW = (pillW - pad * 2f).coerceAtLeast(4f)
-        val pulse = if (isFull) 1f else (0.94f + sin(t * 4f) * 0.06f)
-        val fillW = maxFillW * ((pct / 100f) * pulse).coerceIn(0.08f, 1f)
-        fxPaint.color = Color.argb(120, Color.red(accent), Color.green(accent), Color.blue(accent))
-        canvas.drawRoundRect(pillLeft + pad, pillTop + pad, pillLeft + pad + fillW, pillTop + pillH - pad, pillH * 0.42f, pillH * 0.42f, fxPaint)
-
-        fxPaint.style = Paint.Style.STROKE
-        fxPaint.strokeWidth = 1.6f
-        fxPaint.color = Color.argb(225, Color.red(accent), Color.green(accent), Color.blue(accent))
-        canvas.drawRoundRect(dstRect, pillH * 0.5f, pillH * 0.5f, fxPaint)
-
-        val label = if (isFull) "⚡ FULL" else "⚡ $pct%"
-        textPaint.color = Color.WHITE
-        textPaint.textSize = (pillH * 0.55f).coerceAtLeast(9f)
-        val baseY = dstRect.centerY() - (textPaint.descent() + textPaint.ascent()) * 0.5f
-        canvas.drawText(label, cx, baseY, textPaint)
-    }
-
-    /**
      * Draws translucent white web silk anchor ropes from the TOP of the screen (`y = 0`)
-     * straight down to Study Spidey's / Charging Spidey's hammock or hanging rope tips!
-     * When charging, tiny glowing energy pulses slide straight DOWN the web silk into Spidey!
+     * straight down to Study Spidey's / Spidey's hammock or hanging rope tips!
      */
     fun drawScreenWebRopes(canvas: Canvas, actor: PetActor, timeSec: Float) {
         val ropeMode = actor.activeWebRopeMode()
@@ -449,22 +354,6 @@ class MascotRenderer {
 
         for ((bx, tx) in anchors) {
             canvas.drawLine(tx, 0f, bx, topAnchorY, fxPaint)
-            // Live electric charging pulse sliding down the web silk into Spidey!
-            if (actor.isChargingMode && topAnchorY > 24f) {
-                val ph = (timeSec * 0.9f) % 1f
-                val px = tx + (bx - tx) * ph
-                val py = topAnchorY * ph
-                val pulseColor = when {
-                    actor.batteryPercent >= 98 -> Color.rgb(56, 189, 248)
-                    actor.batteryPercent >= 75 -> Color.rgb(251, 191, 36)
-                    else -> Color.rgb(52, 211, 153)
-                }
-                fxPaint.style = Paint.Style.FILL
-                fxPaint.color = Color.argb(235, Color.red(pulseColor), Color.green(pulseColor), Color.blue(pulseColor))
-                canvas.drawCircle(px, py, (s * 0.036f).coerceAtLeast(3.0f), fxPaint)
-                fxPaint.style = Paint.Style.STROKE
-                fxPaint.color = Color.argb(175, 241, 245, 249)
-            }
         }
     }
 
@@ -710,10 +599,6 @@ class MascotRenderer {
         when {
             actor.state == PetState.HIDE_BEHIND_ICON -> Unit // keep sneaky peek super clean over real app icon!
             actor.sleepingInWebLoop -> Unit // hang_07 already includes crisp built-in ZZZs inside the web circle!
-            actor.isChargingMode && actor.batteryPercent >= 95 -> {
-                drawSparkleStar(canvas, drawX + s * 0.18f, drawY + s * 0.20f + bob, s * 0.09f, Color.rgb(250, 204, 21))
-                drawSparkleStar(canvas, drawX + s * 0.82f, drawY + s * 0.26f - bob, s * 0.08f, Color.rgb(254, 240, 138))
-            }
             (cat == "daily" && fr == 5) || (cat == "emo" && fr == 8) -> {
                 drawSleepZzz(canvas, topX, drawY + s * 0.20f, s, t)
             }

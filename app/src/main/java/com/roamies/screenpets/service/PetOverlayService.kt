@@ -20,7 +20,6 @@ import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.media.AudioManager
-import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -91,70 +90,39 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
     private var lastFrameNanos = 0L
     private var lastFrameWallMs = 0L
     private var choreographerRunning = false
+    private var delayedFramePosted = false
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val delayedFrameRunnable = Runnable {
+        delayedFramePosted = false
+        if (choreographerRunning && isScreenOn && !isPaused) {
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
     private val keepAliveWatchdog = object : Runnable {
         override fun run() {
             if (!isScreenOn || isPaused || stoppedByUser) return
-            val stale = System.currentTimeMillis() - lastFrameWallMs > 1800L
-            if (stale || !choreographerRunning) {
+            val stale = System.currentTimeMillis() - lastFrameWallMs > 3000L
+            if (stale || (!choreographerRunning && !delayedFramePosted)) {
                 choreographerRunning = false
+                delayedFramePosted = false
                 entries.forEach { if (it.view.visibility != View.VISIBLE) it.view.visibility = View.VISIBLE }
                 startLoop()
             }
-            mainHandler.postDelayed(this, 2500L)
+            mainHandler.postDelayed(this, 4000L)
         }
     }
     private var postFightCooldown = 0f
-    private var frameTick = 0
     private var accumDt = 0f
     private var lastStudyNotifSec = -1
     private var stoppedByUser = false
     private var lastIconHintMs = 0L
-    private var isDeviceCharging = false
-    private var isChargeDemoActive = false
-    private var currentBatteryPct = 100
-
-    private val batteryReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            when (intent?.action) {
-                Intent.ACTION_BATTERY_CHANGED -> {
-                    val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-                    val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
-                    val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-                    val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
-                    if (level >= 0) currentBatteryPct = ((level * 100f) / scale).roundToInt().coerceIn(0, 100)
-                    val wasCharging = isDeviceCharging
-                    isDeviceCharging = status == BatteryManager.BATTERY_STATUS_CHARGING || plugged != 0
-                    if (isDeviceCharging != wasCharging) {
-                        syncChargingState(pulse = isDeviceCharging)
-                    } else {
-                        entries.forEach { it.actor.batteryPercent = currentBatteryPct }
-                    }
-                }
-                Intent.ACTION_BATTERY_LOW -> {
-                    entries.forEach { a ->
-                        if (a.actor.species == PetSpecies.SPIDERMAN || a.actor.species == PetSpecies.STUDY_SPIDEY) {
-                            a.actor.triggerThemeEvent(PhoneEvent.BATTERY_LOW, 5.0f)
-                        }
-                    }
-                }
-                Intent.ACTION_POWER_CONNECTED -> {
-                    isDeviceCharging = true
-                    syncChargingState(pulse = true)
-                }
-                Intent.ACTION_POWER_DISCONNECTED -> {
-                    isDeviceCharging = false
-                    syncChargingState(pulse = false)
-                }
-            }
-        }
-    }
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
                     isScreenOn = false
+                    shakeDetector.stop()
                     stopLoop()
                 }
                 Intent.ACTION_SCREEN_ON -> {
@@ -209,21 +177,6 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
         } else {
             @Suppress("DEPRECATION")
             registerReceiver(screenReceiver, filter)
-        }
-
-        val batFilter = IntentFilter().apply {
-            addAction(Intent.ACTION_BATTERY_CHANGED)
-            addAction(Intent.ACTION_POWER_CONNECTED)
-            addAction(Intent.ACTION_POWER_DISCONNECTED)
-            addAction(Intent.ACTION_BATTERY_LOW)
-        }
-        val stickyBat = registerReceiver(batteryReceiver, batFilter)
-        if (stickyBat != null) {
-            val lvl = stickyBat.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-            val sc = stickyBat.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
-            val plug = stickyBat.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
-            if (lvl >= 0) currentBatteryPct = ((lvl * 100f) / sc).roundToInt().coerceIn(0, 100)
-            isDeviceCharging = plug != 0
         }
 
         // Screenshot selfie reaction (checks DISPLAY_NAME only — never reads photo bytes!)
@@ -291,11 +244,6 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
                     it.view.invalidate()
                 }
                 updateNotification()
-                return START_STICKY
-            }
-            ACTION_CHARGE_DEMO -> {
-                isChargeDemoActive = !isChargeDemoActive
-                syncChargingState(pulse = isChargeDemoActive)
                 return START_STICKY
             }
             ACTION_NOTIF_DELIVERY -> {
@@ -406,10 +354,6 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
         removeAllOverlays()
         try {
             unregisterReceiver(screenReceiver)
-        } catch (_: IllegalArgumentException) {
-        }
-        try {
-            unregisterReceiver(batteryReceiver)
         } catch (_: IllegalArgumentException) {
         }
         isRunning = false
@@ -529,11 +473,8 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
             val actor = PetActor(idx, species, heroSizePx, startX, startY).apply {
                 currentRowIndex = rowIdx
                 perchFloorY = startY
-                isChargingMode = (isDeviceCharging || isChargeDemoActive) &&
-                    (species == PetSpecies.SPIDERMAN || species == PetSpecies.STUDY_SPIDEY)
-                batteryPercent = currentBatteryPct
                 syncStudyDurations(settings.studyFocusMinutes, settings.studyBreakMinutes)
-                if (species == PetSpecies.SPIDERMAN && !isChargingMode) {
+                if (species == PetSpecies.SPIDERMAN) {
                     wakeFromCenterSleepAndRestart(settings, bounds)
                 } else {
                     forceState(
@@ -643,43 +584,55 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
     private fun startLoop() {
         if (!choreographerRunning && isScreenOn && !isPaused) {
             choreographerRunning = true
+            delayedFramePosted = false
             lastFrameNanos = 0L
             lastFrameWallMs = System.currentTimeMillis()
+            mainHandler.removeCallbacks(delayedFrameRunnable)
             Choreographer.getInstance().removeFrameCallback(this)
             Choreographer.getInstance().postFrameCallback(this)
             mainHandler.removeCallbacks(keepAliveWatchdog)
-            mainHandler.postDelayed(keepAliveWatchdog, 2500L)
+            mainHandler.postDelayed(keepAliveWatchdog, 4000L)
         }
     }
 
     private fun stopLoop() {
         mainHandler.removeCallbacks(keepAliveWatchdog)
+        mainHandler.removeCallbacks(delayedFrameRunnable)
+        delayedFramePosted = false
         if (choreographerRunning) {
             choreographerRunning = false
             Choreographer.getInstance().removeFrameCallback(this)
         }
     }
 
+    private fun scheduleNextFrame(delayMs: Long) {
+        if (!choreographerRunning || !isScreenOn || isPaused) return
+        if (delayMs <= 0L) {
+            Choreographer.getInstance().postFrameCallback(this)
+        } else if (!delayedFramePosted) {
+            delayedFramePosted = true
+            mainHandler.postDelayed(delayedFrameRunnable, delayMs)
+        }
+    }
+
     override fun doFrame(frameTimeNanos: Long) {
         if (!choreographerRunning) return
         lastFrameWallMs = System.currentTimeMillis()
-        val rawDt = if (lastFrameNanos == 0L) 1f / 60f else ((frameTimeNanos - lastFrameNanos) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
+        val rawDt = if (lastFrameNanos == 0L) 1f / 30f else ((frameTimeNanos - lastFrameNanos) / 1_000_000_000f).coerceIn(0.001f, 0.06f)
         lastFrameNanos = frameTimeNanos
         accumDt += rawDt
-        frameTick++
 
-        // Adaptive smart FPS for buttery smoothness + low battery drain:
+        // Adaptive smart FPS with real CPU sleep between frames:
         //  - 60 FPS during fight, lightning storm, drag, flight, or Spider-Man web combo
-        //  - 30 FPS during normal roaming / walking / swinging
-        //  - 15 FPS when all heroes are sleeping / resting calmly
+        //  - ~30 FPS (33ms sleep) during normal roaming / walking / swinging
+        //  - ~15 FPS (66ms sleep) when all heroes are sleeping / resting calmly
         val hasActiveThorCloud = entries.any {
             it.actor.species == PetSpecies.THOR &&
                 (it.actor.state == PetState.FLYING || it.actor.isCharged || it.actor.state == PetState.SPECIAL)
         }
         val hasWebRopes = entries.any { it.actor.activeWebRopeMode() > 0 }
-        val hasChargingVisual = entries.any { it.actor.isChargingMode }
         val hasNotifDrop = entries.any { it.actor.notifDropActive }
-        val highMotion = fightDirector.isActive || storm.isActive() || hasActiveThorCloud || hasChargingVisual || hasNotifDrop ||
+        val highMotion = fightDirector.isActive || storm.isActive() || hasActiveThorCloud || hasNotifDrop ||
             entries.any {
                 val st = it.actor.state
                 st == PetState.DRAGGING || st == PetState.FLYING || st == PetState.FLINGING ||
@@ -689,16 +642,6 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
         val allResting = !highMotion && !hasWebRopes && entries.all {
             it.actor.species == PetSpecies.STUDY_SPIDEY ||
                 it.actor.state == PetState.SLEEP || it.actor.state == PetState.SIT || it.actor.state == PetState.IDLE
-        }
-
-        if (settings.batterySaverFps && !highMotion) {
-            if (allResting && frameTick % 4 != 0) {
-                Choreographer.getInstance().postFrameCallback(this)
-                return
-            } else if (!allResting && frameTick % 2 != 0) {
-                Choreographer.getInstance().postFrameCallback(this)
-                return
-            }
         }
 
         val dt = accumDt.coerceIn(0.001f, 0.06f)
@@ -742,7 +685,7 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
                 lastHandledNotifMs = IconBoundsRepository.lastNotificationAtMs
                 // Skip fallback when full 6-stage NotificationListenerService delivery is active!
                 if (!NotifQueueRepository.isListenerConnected && settings.spideyDeliversNotifs) {
-                    val spidey = entries.firstOrNull { it.actor.species == PetSpecies.SPIDERMAN && !it.actor.isChargingMode }?.actor
+                    val spidey = entries.firstOrNull { it.actor.species == PetSpecies.SPIDERMAN }?.actor
                     if (spidey != null) {
                         spidey.startNotifWebDrop(bounds)
                         SoundEffects.play(SoundCue.SPIDER_SENSE, isNotification = true)
@@ -807,7 +750,7 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
         }
 
         // Toggle full-screen unclipped storm / web-rope / notification-drop layer cleanly!
-        val showStorm = storm.isActive() || fightDirector.isActive || hasActiveThorCloud || hasWebRopes || hasChargingVisual || hasNotifDrop
+        val showStorm = storm.isActive() || fightDirector.isActive || hasActiveThorCloud || hasWebRopes || hasNotifDrop
         stormView?.let { sv ->
             if (showStorm) {
                 if (sv.visibility != View.VISIBLE) sv.visibility = View.VISIBLE
@@ -817,32 +760,16 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
             }
         }
 
-        Choreographer.getInstance().postFrameCallback(this)
+        val nextDelayMs = when {
+            !settings.batterySaverFps || highMotion -> 0L
+            allResting -> 66L
+            else -> 33L
+        }
+        scheduleNextFrame(nextDelayMs)
     }
 
     private fun isStudyOnly(): Boolean =
         entries.isNotEmpty() && entries.all { it.actor.species == PetSpecies.STUDY_SPIDEY }
-
-    private fun syncChargingState(pulse: Boolean) {
-        val active = isDeviceCharging || isChargeDemoActive
-        var changedAny = false
-        for (entry in entries) {
-            val a = entry.actor
-            if (a.species == PetSpecies.SPIDERMAN || a.species == PetSpecies.STUDY_SPIDEY) {
-                a.isChargingMode = active
-                a.batteryPercent = currentBatteryPct
-                changedAny = true
-                entry.view.invalidate()
-            }
-        }
-        if (pulse && changedAny) {
-            vibrateWaveform(longArrayOf(0, 40, 65, 45), intArrayOf(0, 130, 0, 165))
-        }
-        if (changedAny) {
-            if (active) stormView?.visibility = View.VISIBLE
-            updateNotification()
-        }
-    }
 
     private fun toggleStudyOverlayTimer() {
         val studyActors = entries.filter { it.actor.species == PetSpecies.STUDY_SPIDEY }
@@ -867,11 +794,9 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
         for (entry in entries) {
             val a = entry.actor
             if (a.species == PetSpecies.SPIDERMAN || (a.species == PetSpecies.STUDY_SPIDEY && event == PhoneEvent.SCREEN_UNLOCK)) {
-                if (!a.isChargingMode) {
-                    a.triggerThemeEvent(event, duration)
-                    entry.view.invalidate()
-                    fired = true
-                }
+                a.triggerThemeEvent(event, duration)
+                entry.view.invalidate()
+                fired = true
             }
         }
         if (fired && sound != null) SoundEffects.play(sound)
@@ -1296,7 +1221,6 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
         const val ACTION_TRIGGER_FIGHT = "com.shivam.heroverse.TRIGGER_FIGHT"
         const val ACTION_STUDY_TOGGLE = "com.shivam.heroverse.STUDY_TOGGLE"
         const val ACTION_STUDY_RESET = "com.shivam.heroverse.STUDY_RESET"
-        const val ACTION_CHARGE_DEMO = "com.shivam.heroverse.CHARGE_DEMO"
         const val ACTION_NOTIF_DELIVERY = "com.shivam.heroverse.NOTIF_DELIVERY"
 
         private const val LEGACY_CHANNEL_ID = "thunder_clash_overlay_channel"
@@ -1329,11 +1253,6 @@ class PetOverlayService : Service(), Choreographer.FrameCallback {
         fun toggleStudyTimer(context: Context) {
             if (!isRunning) return
             context.startService(Intent(context, PetOverlayService::class.java).setAction(ACTION_STUDY_TOGGLE))
-        }
-
-        fun toggleChargeDemo(context: Context) {
-            if (!isRunning) return
-            context.startService(Intent(context, PetOverlayService::class.java).setAction(ACTION_CHARGE_DEMO))
         }
 
         fun triggerNotifDelivery(context: Context) {
